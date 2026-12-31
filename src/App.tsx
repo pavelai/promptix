@@ -9,7 +9,6 @@ import {
   Moon,
   Plus,
   RotateCcw,
-  ShieldCheck,
   Star,
   Sun,
   Trash2,
@@ -17,7 +16,6 @@ import {
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
-import {PWAReadinessCard} from '@/src/components/PWAReadinessCard';
 import {PromptLinkRow} from '@/src/components/PromptLinkRow';
 import {SavedPromptsPanel} from '@/src/components/SavedPromptsPanel';
 import {Button} from '@/src/components/ui/button';
@@ -47,7 +45,6 @@ const LEGACY_CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
 const navLinks = [
   {href: '#generator', label: 'Generator', Icon: Link2},
   {href: '#saved', label: 'Saved', Icon: Bookmark},
-  {href: '#offline', label: 'Offline', Icon: ShieldCheck},
 ];
 
 function readQueryPrompt(): string | null {
@@ -79,7 +76,7 @@ function loadInitialProviders(): AIProvider[] {
 
 export default function App() {
   const {isDark, toggleTheme} = useTheme();
-  const sw = useServiceWorker();
+  useServiceWorker();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [prompt, setPrompt] = useState<string>(() => {
@@ -343,10 +340,10 @@ export default function App() {
   }, [providers]);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="min-h-dvh w-full overflow-x-clip bg-background text-foreground">
       {/* Top Bar: 3 clean zones separated by gap-8 */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
           {/* Zone 1: Single text element wordmark */}
           <a
             href="#generator"
@@ -378,9 +375,9 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
         {/* Main Prompt Composer & Live Links */}
-        <section id="generator" className="scroll-mt-24 space-y-8">
+        <section id="generator" className="min-w-0 scroll-mt-24 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="space-y-2">
               <h1
@@ -408,8 +405,8 @@ export default function App() {
           </div>
 
           {/* Prompt Editor Card */}
-          <Card>
-            <CardContent className="space-y-4 p-5 sm:p-6">
+          <Card className="w-full min-w-0 overflow-hidden">
+            <CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <label htmlFor="prompt-input" className="text-sm font-semibold text-foreground">
                   Prompt text
@@ -629,7 +626,7 @@ export default function App() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                 {visibleProviders.map((provider) => (
                   <PromptLinkRow
                     key={provider.id}
@@ -648,27 +645,14 @@ export default function App() {
 
         <Separator className="my-12" />
 
-        {/* Saved Prompts & Offline Readiness */}
-        <section id="saved" className="scroll-mt-24">
-          <div className="grid items-stretch gap-6 lg:grid-cols-2">
-            <SavedPromptsPanel
-              items={savedPrompts}
-              onSelect={handleLoadPrompt}
-              onDelete={handleDeleteSaved}
-              onClearAll={handleClearAllSaved}
-            />
-
-            <div id="offline" className="scroll-mt-24">
-              <PWAReadinessCard
-                workerState={sw.workerState}
-                offlineReady={sw.offlineReady}
-                needsRefresh={sw.needsRefresh}
-                lastChecked={sw.lastChecked}
-                onCheckUpdates={sw.checkForUpdates}
-                onApplyUpdate={sw.applyUpdate}
-              />
-            </div>
-          </div>
+        {/* Saved Prompts */}
+        <section id="saved" className="min-w-0 scroll-mt-24">
+          <SavedPromptsPanel
+            items={savedPrompts}
+            onSelect={handleLoadPrompt}
+            onDelete={handleDeleteSaved}
+            onClearAll={handleClearAllSaved}
+          />
         </section>
       </main>
 
@@ -679,7 +663,6 @@ export default function App() {
           <div className="flex items-center gap-5">
             <a href="#generator" className="transition-colors hover:text-foreground">Generator</a>
             <a href="#saved" className="transition-colors hover:text-foreground">Saved</a>
-            <a href="#offline" className="transition-colors hover:text-foreground">Offline</a>
           </div>
         </div>
       </footer>
@@ -689,7 +672,7 @@ export default function App() {
         aria-label="Mobile navigation"
         className="pb-safe fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
       >
-        <div className="grid h-14 grid-cols-3 items-center">
+        <div className="grid h-14 grid-cols-2 items-center">
           {navLinks.map(({href, label, Icon}) => (
             <a
               key={href}

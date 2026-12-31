@@ -54,22 +54,22 @@ export function PromptLinkRow({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 transition-colors duration-150 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h3 className="text-base font-semibold leading-snug text-foreground">
+    <div className="flex w-full min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 transition-colors duration-150 sm:p-5">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h3 className="truncate text-base font-semibold leading-snug text-foreground">
               {provider.name}
             </h3>
             <span className="text-xs text-muted-foreground" aria-hidden="true">·</span>
-            <span className="text-xs text-muted-foreground">{provider.domain}</span>
+            <span className="truncate text-xs text-muted-foreground">{provider.domain}</span>
           </div>
           {provider.note && (
             <p className="text-xs text-muted-foreground">{provider.note}</p>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant={copied ? 'accent' : 'default'}
@@ -135,10 +135,10 @@ export function PromptLinkRow({
         </div>
       </div>
 
-      <div className="flex items-center rounded-xl bg-secondary px-3.5 py-2.5">
+      <div className="w-full min-w-0 overflow-x-auto rounded-xl bg-secondary px-3.5 py-2.5 [scrollbar-width:thin]">
         <code
           title={hasPrompt ? generatedUrl : undefined}
-          className="w-full overflow-x-auto whitespace-nowrap font-mono text-xs text-foreground [scrollbar-width:thin]"
+          className="block whitespace-nowrap font-mono text-xs text-foreground"
         >
           {hasPrompt ? generatedUrl : 'Enter a prompt above to generate this link'}
         </code>

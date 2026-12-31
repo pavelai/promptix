@@ -114,9 +114,9 @@ export function CustomProviderDialog({
         </div>
 
         {validUrl && (
-          <div className="space-y-1 rounded-xl bg-secondary p-3">
+          <div className="min-w-0 space-y-1 overflow-x-auto rounded-xl bg-secondary p-3 [scrollbar-width:thin]">
             <p className="text-xs font-medium text-muted-foreground">Live preview</p>
-            <p className="overflow-x-auto whitespace-nowrap font-mono text-xs text-foreground">
+            <p className="whitespace-nowrap font-mono text-xs text-foreground">
               {previewUrl}
             </p>
           </div>
