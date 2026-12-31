@@ -64,7 +64,12 @@ function loadInitialProviders(): AIProvider[] {
     if (stored !== null) {
       const parsed = JSON.parse(stored) as AIProvider[];
       if (Array.isArray(parsed)) {
-        return parsed;
+        const defaultIds = new Set(DEFAULT_PROVIDERS.map((p) => p.id));
+        return parsed.map((provider) => {
+          if (!defaultIds.has(provider.id) || provider.isCustom) return provider;
+          const {note: _removed, ...rest} = provider;
+          return rest;
+        });
       }
     }
     const legacyRaw = localStorage.getItem(LEGACY_CUSTOM_PROVIDERS_KEY);

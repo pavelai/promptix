@@ -22,42 +22,36 @@ export const DEFAULT_PROVIDERS: AIProvider[] = [
     name: 'ChatGPT',
     domain: 'chatgpt.com',
     urlTemplate: 'https://chatgpt.com/?q={prompt}',
-    note: 'Supports ?q= prefill',
   },
   {
     id: 'perplexity',
     name: 'Perplexity',
     domain: 'perplexity.ai',
     urlTemplate: 'https://www.perplexity.ai/search?q={prompt}',
-    note: 'Supports ?q= search',
   },
   {
     id: 'google-aistudio',
     name: 'Google AI Studio',
     domain: 'aistudio.google.com',
     urlTemplate: 'https://aistudio.google.com/prompts/new_chat?prompt={prompt}',
-    note: 'Native ?prompt= prefill',
   },
   {
     id: 'copilot',
     name: 'Copilot',
     domain: 'copilot.microsoft.com',
     urlTemplate: 'https://copilot.microsoft.com/?q={prompt}',
-    note: 'Prefill may vary by version',
   },
   {
     id: 'mistral',
     name: 'Mistral',
     domain: 'chat.mistral.ai',
     urlTemplate: 'https://chat.mistral.ai/chat?q={prompt}',
-    note: 'No native ?q= prefill (requires extension)',
   },
   {
     id: 'huggingface',
     name: 'HuggingFace',
     domain: 'huggingface.co',
     urlTemplate: 'https://huggingface.co/chat?q={prompt}',
-    note: 'Supports ?q= prefill',
   },
 ];
 
