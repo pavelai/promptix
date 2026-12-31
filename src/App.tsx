@@ -8,11 +8,13 @@ import {
   Link2,
   Moon,
   Plus,
+  RefreshCw,
   RotateCcw,
   Star,
   Sun,
   Trash2,
 } from 'lucide-react';
+import {BrandLogo} from '@/src/components/BrandLogo';
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
@@ -76,7 +78,7 @@ function loadInitialProviders(): AIProvider[] {
 
 export default function App() {
   const {isDark, toggleTheme} = useTheme();
-  useServiceWorker();
+  const sw = useServiceWorker();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [prompt, setPrompt] = useState<string>(() => {
@@ -344,12 +346,13 @@ export default function App() {
       {/* Top Bar: 3 clean zones separated by gap-8 */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
-          {/* Zone 1: Single text element wordmark */}
+          {/* Zone 1: Brand mark & wordmark */}
           <a
             href="#generator"
-            className="whitespace-nowrap shrink-0 text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80"
+            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80"
           >
-            promptix
+            <BrandLogo className="h-7 w-7 shrink-0" />
+            <span>promptix</span>
           </a>
 
           {/* Zone 2: Concise single-line nav links */}
@@ -375,7 +378,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
         {/* Main Prompt Composer & Live Links */}
         <section id="generator" className="min-w-0 scroll-mt-24 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -656,13 +659,42 @@ export default function App() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="hidden border-t border-border bg-background md:block">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6 text-xs text-muted-foreground lg:px-8">
-          <span>promptix · Offline-ready AI prompt link generator</span>
-          <div className="flex items-center gap-5">
-            <a href="#generator" className="transition-colors hover:text-foreground">Generator</a>
-            <a href="#saved" className="transition-colors hover:text-foreground">Saved</a>
+      {/* Footer with update check (visible on both mobile and desktop) */}
+      <footer className="border-t border-border bg-background pb-20 md:pb-0">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>promptix · Offline-ready AI prompt link generator</span>
+            {sw.lastChecked && (
+              <span className="tabular-nums">· Last checked {sw.lastChecked}</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {sw.needsRefresh && (
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                onClick={sw.applyUpdate}
+                className="min-h-[36px]"
+              >
+                Reload update
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={sw.checkForUpdates}
+              className="min-h-[36px]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Check for updates</span>
+            </Button>
+            <div className="hidden items-center gap-4 pl-2 md:flex">
+              <a href="#generator" className="transition-colors hover:text-foreground">Generator</a>
+              <a href="#saved" className="transition-colors hover:text-foreground">Saved</a>
+            </div>
           </div>
         </div>
       </footer>
