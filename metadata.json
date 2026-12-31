@@ -1,0 +1,6 @@
+{
+  "name": "HelloPWA",
+  "description": "A modern Hello World Progressive Web App built with React, TypeScript, Tailwind CSS, shadcn/ui, and Lucide icons with full offline capabilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
