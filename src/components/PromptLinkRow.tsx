@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Check, Copy, ExternalLink, Trash2} from 'lucide-react';
+import {Check, Copy, ExternalLink, Star, Trash2} from 'lucide-react';
 import {Button} from '@/src/components/ui/button';
 import {copyTextToClipboard} from '@/src/lib/clipboard';
 import {buildPromptUrl, type AIProvider, type SpaceEncoding} from '@/src/lib/providers';
@@ -10,18 +10,21 @@ export function PromptLinkRow({
   prompt,
   encoding,
   hasPrompt,
-  onRemoveCustom,
+  onToggleStar,
+  onRemove,
 }: {
   provider: AIProvider;
   prompt: string;
   encoding: SpaceEncoding;
   hasPrompt: boolean;
-  onRemoveCustom?: (id: string) => void;
+  onToggleStar: (id: string) => void;
+  onRemove: (id: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   const generatedUrl = buildPromptUrl(provider.urlTemplate, prompt, encoding);
+  const isStarred = Boolean(provider.starred);
 
   useEffect(() => {
     return () => {
@@ -66,7 +69,7 @@ export function PromptLinkRow({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button
             type="button"
             variant={copied ? 'accent' : 'default'}
@@ -97,18 +100,38 @@ export function PromptLinkRow({
             </span>
           )}
 
-          {provider.isCustom && onRemoveCustom && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => onRemoveCustom(provider.id)}
-              aria-label={`Remove ${provider.name}`}
-              className="min-h-[38px] min-w-[38px] text-muted-foreground hover:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => onToggleStar(provider.id)}
+            aria-label={
+              isStarred
+                ? `Unstar ${provider.name} from default view`
+                : `Star ${provider.name} to show by default`
+            }
+            aria-pressed={isStarred}
+            title={isStarred ? 'Shown by default (click to unstar)' : 'Show by default'}
+            className={`min-h-[38px] min-w-[38px] ${
+              isStarred
+                ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} />
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => onRemove(provider.id)}
+            aria-label={`Delete ${provider.name}`}
+            title={`Delete ${provider.name}`}
+            className="min-h-[38px] min-w-[38px] text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
         </div>
       </div>
 

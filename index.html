@@ -6,12 +6,12 @@
     <title>promptix — AI Prompt Link Generator</title>
     <meta
       name="description"
-      content="Write a prompt once and copy shareable links for Gemini, ChatGPT, Claude, Perplexity, Grok, Copilot, or any custom AI provider. Works offline as an installable PWA."
+      content="Write a prompt once and copy shareable links for ChatGPT, Perplexity, Google AI Studio, Copilot, or custom AI providers. Works offline as an installable PWA."
     />
     <meta property="og:title" content="promptix — AI Prompt Link Generator" />
     <meta
       property="og:description"
-      content="Write a prompt once and copy shareable links for Gemini, ChatGPT, Claude, Perplexity, Grok, Copilot, or any custom AI provider. Works offline as an installable PWA."
+      content="Write a prompt once and copy shareable links for ChatGPT, Perplexity, Google AI Studio, Copilot, or custom AI providers. Works offline as an installable PWA."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -40,7 +40,7 @@
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem('promptix-theme') || localStorage.getItem('hellopwa-theme');
+          var stored = localStorage.getItem('promptix-theme');
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (stored === 'dark' || (!stored && prefersDark)) {
             document.documentElement.classList.add('dark');

@@ -1,5 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
+  Bookmark,
   BookmarkPlus,
   Check,
   ClipboardPaste,
@@ -7,10 +8,11 @@ import {
   Link2,
   Moon,
   Plus,
+  RotateCcw,
   ShieldCheck,
+  Star,
   Sun,
   Trash2,
-  Bookmark,
 } from 'lucide-react';
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
@@ -39,7 +41,8 @@ import {toast} from 'sonner';
 const PROMPT_STORAGE_KEY = 'promptix-draft-prompt';
 const ENCODING_STORAGE_KEY = 'promptix-space-encoding';
 const SAVED_PROMPTS_KEY = 'promptix-saved-prompts';
-const CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
+const PROVIDERS_KEY = 'promptix-providers';
+const LEGACY_CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
 
 const navLinks = [
   {href: '#generator', label: 'Generator', Icon: Link2},
@@ -47,17 +50,47 @@ const navLinks = [
   {href: '#offline', label: 'Offline', Icon: ShieldCheck},
 ];
 
+function readQueryPrompt(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.has('q') ? (params.get('q') ?? '') : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadInitialProviders(): AIProvider[] {
+  try {
+    const stored = localStorage.getItem(PROVIDERS_KEY);
+    if (stored !== null) {
+      const parsed = JSON.parse(stored) as AIProvider[];
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_CUSTOM_PROVIDERS_KEY);
+    const legacyCustom = legacyRaw ? (JSON.parse(legacyRaw) as AIProvider[]) : [];
+    const customList = Array.isArray(legacyCustom) ? legacyCustom : [];
+    return [...DEFAULT_PROVIDERS.map((p) => ({...p})), ...customList];
+  } catch {
+    return DEFAULT_PROVIDERS.map((p) => ({...p}));
+  }
+}
+
 export default function App() {
   const {isDark, toggleTheme} = useTheme();
   const sw = useServiceWorker();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [prompt, setPrompt] = useState<string>(() => {
+    const urlPrompt = readQueryPrompt();
+    if (urlPrompt !== null) {
+      return urlPrompt;
+    }
     try {
-      const saved = localStorage.getItem(PROMPT_STORAGE_KEY);
-      return saved !== null ? saved : 'Hello World';
+      return localStorage.getItem(PROMPT_STORAGE_KEY) ?? '';
     } catch {
-      return 'Hello World';
+      return '';
     }
   });
 
@@ -81,30 +114,49 @@ export default function App() {
     }
   });
 
-  const [customProviders, setCustomProviders] = useState<AIProvider[]>(() => {
-    try {
-      const raw = localStorage.getItem(CUSTOM_PROVIDERS_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as AIProvider[];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [providers, setProviders] = useState<AIProvider[]>(() => loadInitialProviders());
+
+  // When one or more providers are starred, show starred ones by default on load
+  const [showOnlyStarred, setShowOnlyStarred] = useState<boolean>(() =>
+    loadInitialProviders().some((provider) => Boolean(provider.starred))
+  );
 
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
 
-  const allProviders = useMemo(
-    () => [...DEFAULT_PROVIDERS, ...customProviders],
-    [customProviders]
+  const starredCount = useMemo(
+    () => providers.filter((provider) => Boolean(provider.starred)).length,
+    [providers]
   );
+
+  const visibleProviders = useMemo(() => {
+    if (showOnlyStarred && starredCount > 0) {
+      return providers.filter((provider) => Boolean(provider.starred));
+    }
+    // Keep starred providers at the top while preserving order
+    return [
+      ...providers.filter((provider) => Boolean(provider.starred)),
+      ...providers.filter((provider) => !provider.starred),
+    ];
+  }, [providers, showOnlyStarred, starredCount]);
 
   const hasPrompt = prompt.trim().length > 0;
   const wordCount = useMemo(() => {
     const trimmed = prompt.trim();
     return trimmed ? trimmed.split(/\s+/).length : 0;
   }, [prompt]);
+
+  // Sync prompt if browser history updates ?q=
+  useEffect(() => {
+    const onPopState = () => {
+      const urlPrompt = readQueryPrompt();
+      if (urlPrompt !== null) {
+        setPrompt(urlPrompt);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -132,11 +184,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(CUSTOM_PROVIDERS_KEY, JSON.stringify(customProviders));
+      localStorage.setItem(PROVIDERS_KEY, JSON.stringify(providers));
     } catch {
       // Ignore storage quota errors
     }
-  }, [customProviders]);
+  }, [providers]);
 
   const handlePaste = async () => {
     try {
@@ -208,28 +260,87 @@ export default function App() {
   };
 
   const handleAddCustomProvider = (provider: AIProvider) => {
-    setCustomProviders((current) => [...current, provider]);
+    setProviders((current) => [...current, provider]);
+    if (showOnlyStarred) {
+      setShowOnlyStarred(false);
+    }
   };
 
-  const handleRemoveCustomProvider = (id: string) => {
-    setCustomProviders((current) => current.filter((provider) => provider.id !== id));
-    toast('Custom provider removed');
+  const handleToggleStar = (id: string) => {
+    const target = providers.find((provider) => provider.id === id);
+    if (!target) return;
+
+    const nextStarred = !target.starred;
+    const updated = providers.map((provider) =>
+      provider.id === id ? {...provider, starred: nextStarred} : provider
+    );
+    setProviders(updated);
+
+    const remainingStarred = updated.filter((p) => Boolean(p.starred)).length;
+    if (remainingStarred === 0) {
+      setShowOnlyStarred(false);
+    }
+
+    toast(
+      nextStarred ? `${target.name} starred` : `${target.name} unstarred`,
+      {
+        description: nextStarred
+          ? 'Shown by default when you open promptix.'
+          : 'Removed from your default starred view.',
+      }
+    );
+  };
+
+  const handleRemoveProvider = (id: string) => {
+    const target = providers.find((p) => p.id === id);
+    if (!target) return;
+
+    const updated = providers.filter((provider) => provider.id !== id);
+    setProviders(updated);
+
+    const remainingStarred = updated.filter((p) => Boolean(p.starred)).length;
+    if (remainingStarred === 0) {
+      setShowOnlyStarred(false);
+    }
+
+    toast(`Deleted ${target.name}`);
+  };
+
+  const handleResetDefaultProviders = () => {
+    const existingIds = new Set(providers.map((p) => p.id));
+    const missingDefaults = DEFAULT_PROVIDERS.filter((p) => !existingIds.has(p.id)).map((p) => ({
+      ...p,
+    }));
+    if (missingDefaults.length === 0) {
+      toast('All default providers are already present');
+      return;
+    }
+    setProviders([...missingDefaults, ...providers]);
+    setShowOnlyStarred(false);
+    toast.success(
+      `Restored ${missingDefaults.length} default ${missingDefaults.length === 1 ? 'provider' : 'providers'}`
+    );
   };
 
   const handleCopyAllLinks = async () => {
-    if (!hasPrompt) return;
-    const lines = allProviders.map(
+    if (!hasPrompt || visibleProviders.length === 0) return;
+    const lines = visibleProviders.map(
       (provider) => `${provider.name}: ${buildPromptUrl(provider.urlTemplate, prompt, encoding)}`
     );
     const ok = await copyTextToClipboard(lines.join('\n'));
     if (ok) {
       setCopiedAll(true);
-      toast.success(`Copied ${allProviders.length} provider links`);
+      toast.success(`Copied ${visibleProviders.length} provider ${visibleProviders.length === 1 ? 'link' : 'links'}`);
       window.setTimeout(() => setCopiedAll(false), 1800);
     } else {
       toast.error('Could not copy links automatically.');
     }
   };
+
+  const missingDefaultCount = useMemo(() => {
+    const existingIds = new Set(providers.map((p) => p.id));
+    return DEFAULT_PROVIDERS.filter((p) => !existingIds.has(p.id)).length;
+  }, [providers]);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -279,7 +390,7 @@ export default function App() {
                 Generate AI prompt links
               </h1>
               <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Write your prompt once, then copy or open a ready-to-use link for any AI provider. Works fully offline.
+                Write your prompt once, then copy or open a ready-to-use link for any AI provider. Star chats to show them by default.
               </p>
             </div>
 
@@ -338,7 +449,7 @@ export default function App() {
                 id="prompt-input"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Type or paste your prompt here (e.g. Hello World)…"
+                placeholder="Type or paste your prompt here…"
                 rows={4}
                 className="min-h-[124px] text-base leading-relaxed"
               />
@@ -405,12 +516,59 @@ export default function App() {
                 <h2 className="text-xl font-semibold tracking-tight text-foreground">
                   Shareable links
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  {allProviders.length} providers · Updates automatically as you edit the prompt
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {showOnlyStarred && starredCount > 0
+                    ? `Showing ${visibleProviders.length} starred of ${providers.length} ${providers.length === 1 ? 'provider' : 'providers'}`
+                    : `${providers.length} ${providers.length === 1 ? 'provider' : 'providers'}${starredCount > 0 ? ` · ${starredCount} starred` : ''}`}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {starredCount > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Filter providers"
+                    className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setShowOnlyStarred(true)}
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        showOnlyStarred
+                          ? 'bg-card text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                      <span>Starred ({starredCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowOnlyStarred(false)}
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors ${
+                        !showOnlyStarred
+                          ? 'bg-card text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      All ({providers.length})
+                    </button>
+                  </div>
+                )}
+
+                {missingDefaultCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetDefaultProviders}
+                    className="min-h-[38px]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Restore defaults</span>
+                  </Button>
+                )}
+
                 <Button
                   type="button"
                   variant="outline"
@@ -426,7 +584,7 @@ export default function App() {
                   variant="secondary"
                   size="sm"
                   onClick={handleCopyAllLinks}
-                  disabled={!hasPrompt}
+                  disabled={!hasPrompt || visibleProviders.length === 0}
                   className="min-h-[38px]"
                 >
                   {copiedAll ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -435,18 +593,56 @@ export default function App() {
               </div>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              {allProviders.map((provider) => (
-                <PromptLinkRow
-                  key={provider.id}
-                  provider={provider}
-                  prompt={prompt}
-                  encoding={encoding}
-                  hasPrompt={hasPrompt}
-                  onRemoveCustom={handleRemoveCustomProvider}
-                />
-              ))}
-            </div>
+            {providers.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center px-6 py-12 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
+                    <Link2 className="h-5 w-5" />
+                  </div>
+                  <p className="mt-4 text-sm font-semibold text-foreground">
+                    No providers available
+                  </p>
+                  <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                    Add a custom URL template using <code className="rounded bg-secondary px-1 py-0.5 font-mono text-foreground">{'{prompt}'}</code> or restore the default providers.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setCustomDialogOpen(true)}
+                      className="min-h-[40px]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add provider</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResetDefaultProviders}
+                      className="min-h-[40px]"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>Restore defaults</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {visibleProviders.map((provider) => (
+                  <PromptLinkRow
+                    key={provider.id}
+                    provider={provider}
+                    prompt={prompt}
+                    encoding={encoding}
+                    hasPrompt={hasPrompt}
+                    onToggleStar={handleToggleStar}
+                    onRemove={handleRemoveProvider}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </section>
 

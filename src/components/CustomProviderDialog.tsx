@@ -29,7 +29,7 @@ export function CustomProviderDialog({
   const [urlTemplate, setUrlTemplate] = useState('https://example.com/app?q={prompt}');
   const [error, setError] = useState<string | null>(null);
 
-  const previewText = samplePrompt.trim() || 'Hello World';
+  const previewText = samplePrompt.trim() || 'summarize this topic';
   const validUrl = isValidHttpUrlTemplate(urlTemplate);
   const previewUrl = validUrl ? buildPromptUrl(urlTemplate.trim(), previewText, encoding) : '';
 

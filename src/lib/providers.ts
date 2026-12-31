@@ -7,6 +7,7 @@ export interface AIProvider {
   urlTemplate: string;
   note?: string;
   isCustom?: boolean;
+  starred?: boolean;
 }
 
 export interface SavedPrompt {
@@ -16,13 +17,6 @@ export interface SavedPrompt {
 }
 
 export const DEFAULT_PROVIDERS: AIProvider[] = [
-  {
-    id: 'gemini',
-    name: 'Gemini',
-    domain: 'gemini.google.com',
-    urlTemplate: 'https://gemini.google.com/app?q={prompt}',
-    note: 'Default query format',
-  },
   {
     id: 'chatgpt',
     name: 'ChatGPT',
@@ -38,18 +32,11 @@ export const DEFAULT_PROVIDERS: AIProvider[] = [
     note: 'Supports ?q= search',
   },
   {
-    id: 'claude',
-    name: 'Claude',
-    domain: 'claude.ai',
-    urlTemplate: 'https://claude.ai/new?q={prompt}',
-    note: 'Prefill may vary by version',
-  },
-  {
-    id: 'grok',
-    name: 'Grok',
-    domain: 'grok.com',
-    urlTemplate: 'https://grok.com/?q={prompt}',
-    note: 'Prefill may vary by version',
+    id: 'google-aistudio',
+    name: 'Google AI Studio',
+    domain: 'aistudio.google.com',
+    urlTemplate: 'https://aistudio.google.com/prompts/new_chat?prompt={prompt}',
+    note: 'Native ?prompt= prefill',
   },
   {
     id: 'copilot',
@@ -58,10 +45,23 @@ export const DEFAULT_PROVIDERS: AIProvider[] = [
     urlTemplate: 'https://copilot.microsoft.com/?q={prompt}',
     note: 'Prefill may vary by version',
   },
+  {
+    id: 'mistral',
+    name: 'Mistral',
+    domain: 'chat.mistral.ai',
+    urlTemplate: 'https://chat.mistral.ai/chat?q={prompt}',
+    note: 'No native ?q= prefill (requires extension)',
+  },
+  {
+    id: 'huggingface',
+    name: 'HuggingFace',
+    domain: 'huggingface.co',
+    urlTemplate: 'https://huggingface.co/chat?q={prompt}',
+    note: 'Supports ?q= prefill',
+  },
 ];
 
 export const PROMPT_PRESETS: Array<{label: string; text: string}> = [
-  {label: 'Hello World', text: 'Hello World'},
   {
     label: 'Summarize',
     text: 'Summarize the key takeaways from this topic in five concise bullet points.',
@@ -84,7 +84,6 @@ export function encodePrompt(prompt: string, encoding: SpaceEncoding): string {
   const trimmed = prompt.trim();
   if (!trimmed) return '';
   if (encoding === 'plus') {
-    // URLSearchParams encodes spaces as '+', matching e.g. ?q=Hello+World
     return new URLSearchParams({q: trimmed}).toString().slice(2);
   }
   return encodeURIComponent(trimmed);

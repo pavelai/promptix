@@ -46,7 +46,7 @@ export function PWAReadinessCard({
 
   useEffect(() => {
     try {
-      const probe = '__hellopwa_probe__';
+      const probe = '__promptix_probe__';
       localStorage.setItem(probe, '1');
       localStorage.removeItem(probe);
       setStorageReady(true);

@@ -1,6 +1,6 @@
 {
-  "name": "HelloPWA",
-  "description": "A modern Hello World Progressive Web App built with React, TypeScript, Tailwind CSS, shadcn/ui, and Lucide icons with full offline capabilities.",
+  "name": "promptix",
+  "description": "Generate and copy shareable AI prompt links for ChatGPT, Perplexity, Google AI Studio, Copilot, and custom providers. Works offline as an installable PWA.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

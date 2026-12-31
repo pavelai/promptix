@@ -34,7 +34,7 @@ export default defineConfig(() => {
           name: 'promptix',
           short_name: 'promptix',
           description:
-            'Generate and copy shareable AI prompt links for Gemini, ChatGPT, Claude, Perplexity, and custom providers. Works offline as an installable PWA.',
+            'Generate and copy shareable AI prompt links for ChatGPT, Perplexity, Google AI Studio, Copilot, and custom providers. Works offline as an installable PWA.',
           theme_color: '#0f172a',
           background_color: '#f8fafc',
           display: 'standalone',
