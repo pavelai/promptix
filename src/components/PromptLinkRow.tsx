@@ -55,21 +55,21 @@ export function PromptLinkRow({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 transition-colors duration-150 sm:p-5">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-0.5 sm:flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h3 className="truncate text-base font-semibold leading-snug text-foreground">
+            <h3 className="break-words text-base font-semibold leading-snug text-foreground">
               {provider.name}
             </h3>
             <span className="text-xs text-muted-foreground" aria-hidden="true">·</span>
-            <span className="truncate text-xs text-muted-foreground">{provider.domain}</span>
+            <span className="break-all text-xs text-muted-foreground">{provider.domain}</span>
           </div>
           {provider.note && (
             <p className="text-xs text-muted-foreground">{provider.note}</p>
           )}
         </div>
 
-        <div className="flex max-w-full flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
           <Button
             type="button"
             variant={copied ? 'accent' : 'default'}
