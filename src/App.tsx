@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Share2,
   Star,
   Sun,
   Trash2,
@@ -32,6 +33,7 @@ import {
   DEFAULT_PROVIDERS,
   PROMPT_PRESETS,
   buildPromptUrl,
+  encodePrompt,
   type AIProvider,
   type SavedPrompt,
   type SpaceEncoding,
@@ -51,8 +53,15 @@ const navLinks = [
 
 function readQueryPrompt(): string | null {
   try {
-    const params = new URLSearchParams(window.location.search);
-    return params.has('q') ? (params.get('q') ?? '') : null;
+    const rawHash = window.location.hash.replace(/^#\/?/, '').replace(/^\?/, '');
+    if (rawHash.includes('=')) {
+      const hashParams = new URLSearchParams(rawHash);
+      if (hashParams.has('q')) {
+        return hashParams.get('q') ?? '';
+      }
+    }
+    const searchParams = new URLSearchParams(window.location.search);
+    return searchParams.has('q') ? (searchParams.get('q') ?? '') : null;
   } catch {
     return null;
   }
@@ -127,6 +136,7 @@ export default function App() {
 
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   const starredCount = useMemo(
     () => providers.filter((provider) => Boolean(provider.starred)).length,
@@ -150,16 +160,20 @@ export default function App() {
     return trimmed ? trimmed.split(/\s+/).length : 0;
   }, [prompt]);
 
-  // Sync prompt if browser history updates ?q=
+  // Sync prompt if browser history or URL hash updates #q= / ?q=
   useEffect(() => {
-    const onPopState = () => {
+    const syncFromUrl = () => {
       const urlPrompt = readQueryPrompt();
       if (urlPrompt !== null) {
         setPrompt(urlPrompt);
       }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+    };
   }, []);
 
   useEffect(() => {
@@ -240,6 +254,39 @@ export default function App() {
     toast.success('Prompt saved', {
       description: 'Available anytime offline on this device.',
     });
+  };
+
+  const handleSharePrompt = async () => {
+    if (!hasPrompt) return;
+    const encoded = encodePrompt(prompt, encoding);
+    const shareUrl = `${window.location.origin}${window.location.pathname}#q=${encoded}`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'promptix',
+          text: prompt.trim(),
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        // Fall through to clipboard copy if share API is blocked (e.g. iframe)
+      }
+    }
+
+    const ok = await copyTextToClipboard(shareUrl);
+    if (ok) {
+      setCopiedShare(true);
+      toast.success('Share link copied', {
+        description: shareUrl.length > 72 ? `${shareUrl.slice(0, 72)}…` : shareUrl,
+      });
+      window.setTimeout(() => setCopiedShare(false), 1800);
+    } else {
+      toast.error('Could not copy share link automatically.');
+    }
   };
 
   const handleClearPrompt = () => {
@@ -434,6 +481,16 @@ export default function App() {
                   >
                     <BookmarkPlus className="h-3.5 w-3.5" />
                     <span>Save prompt</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={copiedShare ? 'accent' : 'outline'}
+                    size="sm"
+                    onClick={handleSharePrompt}
+                    disabled={!hasPrompt}
+                  >
+                    {copiedShare ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                    <span>{copiedShare ? 'Link copied' : 'Share'}</span>
                   </Button>
                   <Button
                     type="button"
