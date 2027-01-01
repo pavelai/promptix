@@ -327,27 +327,93 @@ export default function App() {
     toast('Removed from saved prompts');
   };
 
+  const handleEditSavedPrompt = (id: string, nextText: string): boolean => {
+    const duplicate = savedPrompts.find((item) => item.id !== id && item.text === nextText);
+    if (duplicate) {
+      toast('Already saved', {
+        description: 'Another saved prompt already matches that text.',
+      });
+      return false;
+    }
+    setSavedPrompts((current) =>
+      current.map((item) => (item.id === id ? {...item, text: nextText} : item))
+    );
+    toast.success('Saved prompt updated');
+    return true;
+  };
+
+  const getUniqueCopyText = (sourceText: string, existingTexts: Set<string>): string => {
+    const candidate = `${sourceText} (copy)`;
+    if (!existingTexts.has(candidate)) return candidate;
+    let index = 2;
+    while (existingTexts.has(`${sourceText} (copy ${index})`)) {
+      index += 1;
+    }
+    return `${sourceText} (copy ${index})`;
+  };
+
+  const handleDuplicateSavedPrompt = (item: SavedPrompt): SavedPrompt => {
+    const existing = new Set(savedPrompts.map((entry) => entry.text));
+    const copy: SavedPrompt = {
+      id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      text: getUniqueCopyText(item.text, existing),
+      createdAt: Date.now(),
+    };
+    setSavedPrompts((current) => [copy, ...current].slice(0, 30));
+    toast.success('Prompt duplicated');
+    return copy;
+  };
+
   const handleClearAllSaved = () => {
     setSavedPrompts([]);
     toast('Cleared saved prompts');
   };
 
-  const handleRecordHistory = (provider: AIProvider) => {
-    const trimmed = prompt.trim();
+  const handleRecordHistoryWithText = (provider: AIProvider, text: string) => {
+    const trimmed = text.trim();
     if (!trimmed) return;
-    setPromptHistory((current) => {
-      // Skip consecutive duplicate prompt entries
-      if (current[0]?.text === trimmed) {
-        return current;
+    const entry: PromptHistoryItem = {
+      id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      text: trimmed,
+      providerName: provider.name,
+      createdAt: Date.now(),
+    };
+    // Always store every open event for analysis; PromptHistoryPanel shows only the latest per prompt
+    setPromptHistory((current) => [entry, ...current].slice(0, 500));
+  };
+
+  const handleRecordHistory = (provider: AIProvider) => {
+    handleRecordHistoryWithText(provider, prompt);
+  };
+
+  const handleEditHistoryPrompt = (previousText: string, nextText: string): boolean => {
+    if (previousText === nextText) return true;
+    let updatedCount = 0;
+    const updated = promptHistory.map((item) => {
+      if (item.text === previousText) {
+        updatedCount += 1;
+        return {...item, text: nextText};
       }
-      const entry: PromptHistoryItem = {
-        id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        text: trimmed,
-        providerName: provider.name,
-        createdAt: Date.now(),
-      };
-      return [entry, ...current].slice(0, 50);
+      return item;
     });
+    setPromptHistory(updated);
+    toast.success(
+      updatedCount > 1 ? `Updated ${updatedCount} history entries` : 'History entry updated'
+    );
+    return true;
+  };
+
+  const handleDuplicateHistoryItem = (item: PromptHistoryItem): PromptHistoryItem => {
+    const existing = new Set(promptHistory.map((entry) => entry.text));
+    const copy: PromptHistoryItem = {
+      id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      text: getUniqueCopyText(item.text, existing),
+      providerName: item.providerName,
+      createdAt: Date.now(),
+    };
+    setPromptHistory((current) => [copy, ...current].slice(0, 500));
+    toast.success('History entry duplicated');
+    return copy;
   };
 
   const handleDeleteHistoryItem = (id: string) => {
@@ -767,18 +833,28 @@ export default function App() {
             <div id="saved" className="min-w-0 scroll-mt-24">
               <SavedPromptsPanel
                 items={savedPrompts}
+                providers={providers}
+                encoding={encoding}
                 onSelect={handleLoadPrompt}
+                onEdit={handleEditSavedPrompt}
+                onDuplicate={handleDuplicateSavedPrompt}
                 onDelete={handleDeleteSaved}
                 onClearAll={handleClearAllSaved}
+                onOpenWithProvider={handleRecordHistoryWithText}
               />
             </div>
 
             <div id="history" className="min-w-0 scroll-mt-24">
               <PromptHistoryPanel
                 items={promptHistory}
+                providers={providers}
+                encoding={encoding}
                 onSelect={handleLoadPrompt}
+                onEdit={handleEditHistoryPrompt}
+                onDuplicate={handleDuplicateHistoryItem}
                 onDelete={handleDeleteHistoryItem}
                 onClearAll={handleClearHistory}
+                onOpenWithProvider={handleRecordHistoryWithText}
               />
             </div>
           </div>
