@@ -9,14 +9,14 @@ export function BrandLogo({className = 'h-7 w-7 shrink-0'}: {className?: string}
         className="h-full w-full dark:hidden"
       >
         <rect width="512" height="512" rx="112" fill="#0F172A" />
-        <rect x="28" y="28" width="456" height="456" rx="88" stroke="#1E293B" stroke-width="6" />
-        <path d="M188 152V360" stroke="#F8FAFC" stroke-width="46" stroke-linecap="round" />
+        <rect x="28" y="28" width="456" height="456" rx="88" stroke="#1E293B" strokeWidth="6" />
+        <path d="M188 152V360" stroke="#F8FAFC" strokeWidth="46" strokeLinecap="round" />
         <path
           d="M188 152H272C318.392 152 356 189.608 356 236C356 282.392 318.392 320 272 320H188"
           stroke="#F8FAFC"
-          stroke-width="46"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          strokeWidth="46"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
         <circle cx="348" cy="348" r="24" fill="#3B82F6" />
       </svg>
@@ -29,14 +29,14 @@ export function BrandLogo({className = 'h-7 w-7 shrink-0'}: {className?: string}
         className="hidden h-full w-full dark:block"
       >
         <rect width="512" height="512" rx="112" fill="#F8FAFC" />
-        <rect x="28" y="28" width="456" height="456" rx="88" stroke="#E2E8F0" stroke-width="6" />
-        <path d="M188 152V360" stroke="#0F172A" stroke-width="46" stroke-linecap="round" />
+        <rect x="28" y="28" width="456" height="456" rx="88" stroke="#E2E8F0" strokeWidth="6" />
+        <path d="M188 152V360" stroke="#0F172A" strokeWidth="46" strokeLinecap="round" />
         <path
           d="M188 152H272C318.392 152 356 189.608 356 236C356 282.392 318.392 320 272 320H188"
           stroke="#0F172A"
-          stroke-width="46"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          strokeWidth="46"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
         <circle cx="348" cy="348" r="24" fill="#2563EB" />
       </svg>

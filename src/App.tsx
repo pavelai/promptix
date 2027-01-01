@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardPaste,
   Copy,
+  History,
   Link2,
   Moon,
   Plus,
@@ -19,6 +20,7 @@ import {BrandLogo} from '@/src/components/BrandLogo';
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
+import {PromptHistoryPanel} from '@/src/components/PromptHistoryPanel';
 import {PromptLinkRow} from '@/src/components/PromptLinkRow';
 import {SavedPromptsPanel} from '@/src/components/SavedPromptsPanel';
 import {Button} from '@/src/components/ui/button';
@@ -35,6 +37,7 @@ import {
   buildPromptUrl,
   encodePrompt,
   type AIProvider,
+  type PromptHistoryItem,
   type SavedPrompt,
   type SpaceEncoding,
 } from '@/src/lib/providers';
@@ -43,12 +46,14 @@ import {toast} from 'sonner';
 const PROMPT_STORAGE_KEY = 'promptix-draft-prompt';
 const ENCODING_STORAGE_KEY = 'promptix-space-encoding';
 const SAVED_PROMPTS_KEY = 'promptix-saved-prompts';
+const PROMPT_HISTORY_KEY = 'promptix-prompt-history';
 const PROVIDERS_KEY = 'promptix-providers';
 const LEGACY_CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
 
 const navLinks = [
   {href: '#generator', label: 'Generator', Icon: Link2},
   {href: '#saved', label: 'Saved', Icon: Bookmark},
+  {href: '#history', label: 'History', Icon: History},
 ];
 
 function readQueryPrompt(): string | null {
@@ -121,6 +126,17 @@ export default function App() {
       const raw = localStorage.getItem(SAVED_PROMPTS_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw) as SavedPrompt[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [promptHistory, setPromptHistory] = useState<PromptHistoryItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(PROMPT_HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as PromptHistoryItem[];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -202,6 +218,14 @@ export default function App() {
 
   useEffect(() => {
     try {
+      localStorage.setItem(PROMPT_HISTORY_KEY, JSON.stringify(promptHistory));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [promptHistory]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(PROVIDERS_KEY, JSON.stringify(providers));
     } catch {
       // Ignore storage quota errors
@@ -264,8 +288,6 @@ export default function App() {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: 'promptix',
-          text: prompt.trim(),
           url: shareUrl,
         });
         return;
@@ -308,6 +330,34 @@ export default function App() {
   const handleClearAllSaved = () => {
     setSavedPrompts([]);
     toast('Cleared saved prompts');
+  };
+
+  const handleRecordHistory = (provider: AIProvider) => {
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
+    setPromptHistory((current) => {
+      // Skip consecutive duplicate prompt entries
+      if (current[0]?.text === trimmed) {
+        return current;
+      }
+      const entry: PromptHistoryItem = {
+        id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: trimmed,
+        providerName: provider.name,
+        createdAt: Date.now(),
+      };
+      return [entry, ...current].slice(0, 50);
+    });
+  };
+
+  const handleDeleteHistoryItem = (id: string) => {
+    setPromptHistory((current) => current.filter((item) => item.id !== id));
+    toast('Removed from history');
+  };
+
+  const handleClearHistory = () => {
+    setPromptHistory([]);
+    toast('Cleared prompt history');
   };
 
   const handleAddCustomProvider = (provider: AIProvider) => {
@@ -701,6 +751,7 @@ export default function App() {
                     hasPrompt={hasPrompt}
                     onToggleStar={handleToggleStar}
                     onRemove={handleRemoveProvider}
+                    onOpen={handleRecordHistory}
                   />
                 ))}
               </div>
@@ -710,14 +761,27 @@ export default function App() {
 
         <Separator className="my-12" />
 
-        {/* Saved Prompts */}
-        <section id="saved" className="min-w-0 scroll-mt-24">
-          <SavedPromptsPanel
-            items={savedPrompts}
-            onSelect={handleLoadPrompt}
-            onDelete={handleDeleteSaved}
-            onClearAll={handleClearAllSaved}
-          />
+        {/* Saved Prompts & Prompt History */}
+        <section className="min-w-0">
+          <div className="grid min-w-0 items-stretch gap-6 lg:grid-cols-2">
+            <div id="saved" className="min-w-0 scroll-mt-24">
+              <SavedPromptsPanel
+                items={savedPrompts}
+                onSelect={handleLoadPrompt}
+                onDelete={handleDeleteSaved}
+                onClearAll={handleClearAllSaved}
+              />
+            </div>
+
+            <div id="history" className="min-w-0 scroll-mt-24">
+              <PromptHistoryPanel
+                items={promptHistory}
+                onSelect={handleLoadPrompt}
+                onDelete={handleDeleteHistoryItem}
+                onClearAll={handleClearHistory}
+              />
+            </div>
+          </div>
         </section>
       </main>
 
@@ -756,6 +820,7 @@ export default function App() {
             <div className="hidden items-center gap-4 pl-2 md:flex">
               <a href="#generator" className="transition-colors hover:text-foreground">Generator</a>
               <a href="#saved" className="transition-colors hover:text-foreground">Saved</a>
+              <a href="#history" className="transition-colors hover:text-foreground">History</a>
             </div>
           </div>
         </div>
@@ -766,7 +831,7 @@ export default function App() {
         aria-label="Mobile navigation"
         className="pb-safe fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
       >
-        <div className="grid h-14 grid-cols-2 items-center">
+        <div className="grid h-14 grid-cols-3 items-center">
           {navLinks.map(({href, label, Icon}) => (
             <a
               key={href}

@@ -16,6 +16,13 @@ export interface SavedPrompt {
   createdAt: number;
 }
 
+export interface PromptHistoryItem {
+  id: string;
+  text: string;
+  providerName: string;
+  createdAt: number;
+}
+
 export const DEFAULT_PROVIDERS: AIProvider[] = [
   {
     id: 'chatgpt',

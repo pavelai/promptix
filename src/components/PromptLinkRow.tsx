@@ -12,6 +12,7 @@ export function PromptLinkRow({
   hasPrompt,
   onToggleStar,
   onRemove,
+  onOpen,
 }: {
   provider: AIProvider;
   prompt: string;
@@ -19,6 +20,7 @@ export function PromptLinkRow({
   hasPrompt: boolean;
   onToggleStar: (id: string) => void;
   onRemove: (id: string) => void;
+  onOpen?: (provider: AIProvider) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -87,6 +89,7 @@ export function PromptLinkRow({
               href={generatedUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => onOpen?.(provider)}
               aria-label={`Open prompt in ${provider.name}`}
               className="inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >

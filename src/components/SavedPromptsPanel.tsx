@@ -15,7 +15,7 @@ export function SavedPromptsPanel({
   onClearAll: () => void;
 }) {
   return (
-    <Card className="flex w-full min-w-0 flex-col overflow-hidden">
+    <Card className="flex h-full w-full min-w-0 flex-col overflow-hidden">
       <CardHeader className="flex flex-wrap items-start justify-between gap-4 space-y-0 sm:flex-row">
         <div className="min-w-0 space-y-1">
           <CardTitle>Saved prompts</CardTitle>
