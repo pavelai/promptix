@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {ActionMenu} from '@/src/components/ActionMenu';
 import {QuickOpenDropdown} from '@/src/components/QuickOpenDropdown';
+import {Badge} from '@/src/components/ui/badge';
 import {Button} from '@/src/components/ui/button';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/src/components/ui/card';
 import {Textarea} from '@/src/components/ui/textarea';
@@ -156,7 +157,8 @@ export function PromptHistoryPanel({
                     className="flex min-h-[36px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <FileJson className="h-4 w-4 text-muted-foreground" />
-                    <span>Export JSON ({items.length})</span>
+                    <span>Export JSON</span>
+                    <Badge className="ml-auto">{items.length}</Badge>
                   </button>
                   <button
                     type="button"
@@ -169,7 +171,8 @@ export function PromptHistoryPanel({
                     className="flex min-h-[36px] w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
-                    <span>Export CSV ({items.length})</span>
+                    <span>Export CSV</span>
+                    <Badge className="ml-auto">{items.length}</Badge>
                   </button>
                 </div>
               )}

@@ -26,6 +26,7 @@ import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {PromptHistoryPanel} from '@/src/components/PromptHistoryPanel';
 import {PromptLinkRow} from '@/src/components/PromptLinkRow';
 import {SavedPromptsPanel} from '@/src/components/SavedPromptsPanel';
+import {Badge} from '@/src/components/ui/badge';
 import {Button} from '@/src/components/ui/button';
 import {Card, CardContent} from '@/src/components/ui/card';
 import {Separator} from '@/src/components/ui/separator';
@@ -1115,18 +1116,36 @@ export default function App() {
                       }`}
                     >
                       <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                      <span>Starred ({starredCount})</span>
+                      <span>Starred</span>
+                      <Badge
+                        className={
+                          showOnlyStarred
+                            ? 'bg-secondary text-foreground'
+                            : 'bg-card/80 text-muted-foreground'
+                        }
+                      >
+                        {starredCount}
+                      </Badge>
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowOnlyStarred(false)}
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors ${
                         !showOnlyStarred
                           ? 'bg-card text-foreground shadow-sm'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      All ({providers.length})
+                      <span>All</span>
+                      <Badge
+                        className={
+                          !showOnlyStarred
+                            ? 'bg-secondary text-foreground'
+                            : 'bg-card/80 text-muted-foreground'
+                        }
+                      >
+                        {providers.length}
+                      </Badge>
                     </button>
                   </div>
                 )}
