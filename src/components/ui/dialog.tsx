@@ -37,7 +37,7 @@ export function ModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -45,14 +45,14 @@ export function ModalDialog({
     >
       <div
         className={cn(
-          'relative w-full max-w-md rounded-t-3xl border border-border bg-card p-6 text-card-foreground shadow-xl sm:rounded-2xl',
+          'relative flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:max-h-[85dvh] sm:rounded-2xl sm:p-6',
           className
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-border sm:hidden" aria-hidden="true" />
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
+        <div className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-border sm:hidden" aria-hidden="true" />
+        <div className="flex shrink-0 items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
             <h2 className="text-lg font-semibold leading-snug tracking-tight">{title}</h2>
             {description && (
               <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
@@ -62,12 +62,12 @@ export function ModalDialog({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-[38px] min-w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-5">{children}</div>
+        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
       </div>
     </div>
   );

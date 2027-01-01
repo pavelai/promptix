@@ -68,7 +68,7 @@ export interface PromptAction {
   instruction: string;
 }
 
-export const PROMPT_ACTIONS: PromptAction[] = [
+export const DEFAULT_PROMPT_ACTIONS: PromptAction[] = [
   {
     id: 'summarize',
     label: 'Summarize',
@@ -91,10 +91,14 @@ export const PROMPT_ACTIONS: PromptAction[] = [
   },
 ];
 
-export function composeFinalPrompt(prompt: string, selectedActionIds: string[]): string {
+export function composeFinalPrompt(
+  prompt: string,
+  selectedActionIds: string[],
+  actions: PromptAction[] = DEFAULT_PROMPT_ACTIONS
+): string {
   const base = prompt.trim();
   const instructions = selectedActionIds
-    .map((id) => PROMPT_ACTIONS.find((action) => action.id === id)?.instruction)
+    .map((id) => actions.find((action) => action.id === id)?.instruction)
     .filter((text): text is string => Boolean(text));
   if (instructions.length === 0) return base;
   const suffix = instructions.join(' ');

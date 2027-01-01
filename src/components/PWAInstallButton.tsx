@@ -42,10 +42,12 @@ export function PWAInstallButton({
         variant={variant}
         size={size}
         onClick={handleClick}
+        aria-label={isIOS ? 'Install on iOS' : 'Install App'}
+        title={isIOS ? 'Install on iOS' : 'Install App'}
         className={className}
       >
         <Download className="h-4 w-4" />
-        <span>{isIOS ? 'Install on iOS' : 'Install App'}</span>
+        <span className="hidden sm:inline">{isIOS ? 'Install on iOS' : 'Install App'}</span>
       </Button>
 
       <ModalDialog

@@ -24,6 +24,7 @@ export function SavedPromptsPanel({
   items,
   providers,
   encoding,
+  showMeta = true,
   onSelect,
   onEdit,
   onDuplicate,
@@ -34,6 +35,7 @@ export function SavedPromptsPanel({
   items: SavedPrompt[];
   providers: AIProvider[];
   encoding: SpaceEncoding;
+  showMeta?: boolean;
   onSelect: (text: string) => void;
   onEdit: (id: string, nextText: string) => boolean;
   onDuplicate: (item: SavedPrompt) => SavedPrompt | null;
@@ -232,21 +234,23 @@ export function SavedPromptsPanel({
                         <p className="line-clamp-2 break-words text-sm font-medium text-foreground transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
                           {item.text}
                         </p>
-                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-                          <span>
-                            {new Date(item.createdAt).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.text.length} chars</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-0.5 text-foreground/80">
-                            <ArrowUpLeft className="h-3 w-3" />
-                            Load
-                          </span>
-                        </p>
+                        {showMeta && (
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                            <span>
+                              {new Date(item.createdAt).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.text.length} chars</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-0.5 text-foreground/80">
+                              <ArrowUpLeft className="h-3 w-3" />
+                              Load
+                            </span>
+                          </p>
+                        )}
                       </button>
 
                       <div className="flex flex-wrap items-center gap-1 sm:shrink-0">

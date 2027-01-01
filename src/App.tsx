@@ -9,7 +9,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Settings2,
   Share2,
+  SlidersHorizontal,
   Star,
   Sun,
   Trash2,
@@ -17,6 +19,8 @@ import {
 import {BrandLogo} from '@/src/components/BrandLogo';
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
 import {HeroCarousel} from '@/src/components/HeroCarousel';
+import {LayoutSettingsDialog} from '@/src/components/LayoutSettingsDialog';
+import {ManageActionsDialog} from '@/src/components/ManageActionsDialog';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {PromptHistoryPanel} from '@/src/components/PromptHistoryPanel';
@@ -31,12 +35,23 @@ import {useServiceWorker} from '@/src/hooks/useServiceWorker';
 import {useTheme} from '@/src/hooks/useTheme';
 import {copyTextToClipboard} from '@/src/lib/clipboard';
 import {
+  ACTIVE_PRESET_KEY,
+  LAYOUT_PRESETS_KEY,
+  clonePreset,
+  getBuiltInPreset,
+  loadInitialActivePresetId,
+  loadInitialPresets,
+  type LayoutComponentsConfig,
+  type LayoutPreset,
+} from '@/src/lib/layout';
+import {
+  DEFAULT_PROMPT_ACTIONS,
   DEFAULT_PROVIDERS,
-  PROMPT_ACTIONS,
   buildPromptUrl,
   composeFinalPrompt,
   encodePrompt,
   type AIProvider,
+  type PromptAction,
   type PromptHistoryItem,
   type SavedPrompt,
   type SpaceEncoding,
@@ -49,6 +64,25 @@ const SAVED_PROMPTS_KEY = 'promptix-saved-prompts';
 const PROMPT_HISTORY_KEY = 'promptix-prompt-history';
 const PROVIDERS_KEY = 'promptix-providers';
 const LEGACY_CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
+const ACTIONS_STORAGE_KEY = 'promptix-actions';
+
+function loadInitialActions(): PromptAction[] {
+  try {
+    const raw = localStorage.getItem(ACTIONS_STORAGE_KEY);
+    if (raw === null) return DEFAULT_PROMPT_ACTIONS.map((a) => ({...a}));
+    const parsed = JSON.parse(raw) as PromptAction[];
+    if (!Array.isArray(parsed)) return DEFAULT_PROMPT_ACTIONS.map((a) => ({...a}));
+    return parsed.filter(
+      (item) =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.label === 'string' &&
+        typeof item.instruction === 'string'
+    );
+  } catch {
+    return DEFAULT_PROMPT_ACTIONS.map((a) => ({...a}));
+  }
+}
 
 function readQueryPrompt(): string | null {
   try {
@@ -145,10 +179,23 @@ export default function App() {
   );
 
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [manageActionsOpen, setManageActionsOpen] = useState(false);
+  const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [presets, setPresets] = useState<LayoutPreset[]>(() => loadInitialPresets());
+  const [activePresetId, setActivePresetId] = useState<string>(() =>
+    loadInitialActivePresetId(loadInitialPresets())
+  );
+  const [actions, setActions] = useState<PromptAction[]>(() => loadInitialActions());
   const [selectedActionIds, setSelectedActionIds] = useState<string[]>([]);
   const [inputTab, setInputTab] = useState<'edit' | 'preview'>('edit');
+
+  const activePreset = useMemo(
+    () => presets.find((preset) => preset.id === activePresetId) ?? presets[0],
+    [presets, activePresetId]
+  );
+  const layout = activePreset.components;
 
   const starredCount = useMemo(
     () => providers.filter((provider) => Boolean(provider.starred)).length,
@@ -168,12 +215,12 @@ export default function App() {
 
   const hasRawPrompt = prompt.trim().length > 0;
   const actionSuffix = useMemo(
-    () => composeFinalPrompt('', selectedActionIds),
-    [selectedActionIds]
+    () => composeFinalPrompt('', selectedActionIds, actions),
+    [selectedActionIds, actions]
   );
   const finalPrompt = useMemo(
-    () => composeFinalPrompt(prompt, selectedActionIds),
-    [prompt, selectedActionIds]
+    () => composeFinalPrompt(prompt, selectedActionIds, actions),
+    [prompt, selectedActionIds, actions]
   );
   const hasFinalPrompt = finalPrompt.trim().length > 0;
   const wordCount = useMemo(() => {
@@ -237,6 +284,118 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [providers]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIONS_STORAGE_KEY, JSON.stringify(actions));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [actions]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAYOUT_PRESETS_KEY, JSON.stringify(presets));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [presets]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_PRESET_KEY, activePresetId);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [activePresetId]);
+
+  const handleUpdatePresetComponents = (
+    presetId: string,
+    nextComponents: LayoutComponentsConfig
+  ) => {
+    setPresets((current) =>
+      current.map((preset) =>
+        preset.id === presetId ? {...preset, components: nextComponents} : preset
+      )
+    );
+  };
+
+  const handleCreatePreset = (name: string, baseComponents: LayoutComponentsConfig) => {
+    const newPreset: LayoutPreset = {
+      id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      isBuiltIn: false,
+      components: baseComponents,
+    };
+    setPresets((current) => [...current, newPreset]);
+    setActivePresetId(newPreset.id);
+  };
+
+  const handleRenamePreset = (presetId: string, nextName: string) => {
+    setPresets((current) =>
+      current.map((preset) =>
+        preset.id === presetId ? {...preset, name: nextName} : preset
+      )
+    );
+  };
+
+  const handleDeletePreset = (presetId: string) => {
+    const target = presets.find((p) => p.id === presetId);
+    if (!target || target.isBuiltIn) return;
+    const remaining = presets.filter((p) => p.id !== presetId);
+    setPresets(remaining);
+    if (activePresetId === presetId && remaining.length > 0) {
+      setActivePresetId(remaining.some((p) => p.id === 'full') ? 'full' : remaining[0].id);
+    }
+    toast(`Deleted preset "${target.name}"`);
+  };
+
+  const handleResetPreset = (presetId: string) => {
+    const baseline = getBuiltInPreset(presetId);
+    if (!baseline) return;
+    setPresets((current) =>
+      current.map((preset) => (preset.id === presetId ? clonePreset(baseline) : preset))
+    );
+    toast.success(`Reset "${baseline.name}" to default`);
+  };
+
+  const handleAddAction = (action: PromptAction) => {
+    setActions((current) => [...current, action]);
+  };
+
+  const handleUpdateAction = (
+    id: string,
+    next: Pick<PromptAction, 'label' | 'instruction'>
+  ) => {
+    setActions((current) =>
+      current.map((action) => (action.id === id ? {...action, ...next} : action))
+    );
+  };
+
+  const handleDeleteAction = (id: string) => {
+    const target = actions.find((a) => a.id === id);
+    setActions((current) => current.filter((action) => action.id !== id));
+    setSelectedActionIds((current) => current.filter((actionId) => actionId !== id));
+    if (target) {
+      toast(`Deleted "${target.label}"`);
+    }
+  };
+
+  const handleReorderActions = (next: PromptAction[]) => {
+    setActions(next);
+  };
+
+  const handleRestoreDefaultActions = () => {
+    const existingIds = new Set(actions.map((a) => a.id));
+    const missing = DEFAULT_PROMPT_ACTIONS.filter((a) => !existingIds.has(a.id)).map((a) => ({
+      ...a,
+    }));
+    if (missing.length === 0) return;
+    setActions((current) => [...current, ...missing]);
+    toast.success(
+      `Restored ${missing.length} default ${missing.length === 1 ? 'action' : 'actions'}`
+    );
+  };
 
   const handlePaste = async () => {
     try {
@@ -534,21 +693,67 @@ export default function App() {
 
   return (
     <div className="min-h-dvh w-full overflow-x-clip bg-background text-foreground">
-      {/* Top Bar: 3 clean zones separated by gap-8 */}
+      {/* Top Bar: 3 clean zones with centered horizontal preset switcher */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
+        <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
           {/* Zone 1: Brand mark & wordmark */}
-          <button
-            type="button"
-            onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
-          >
-            <BrandLogo className="h-7 w-7 shrink-0" />
-            <span>promptix</span>
-          </button>
+          <div className="flex min-w-0 justify-start">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+              aria-label="promptix"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-md text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <BrandLogo className="h-7 w-7 shrink-0" />
+              <span className="hidden sm:inline">promptix</span>
+            </button>
+          </div>
 
-          {/* Zone 2: Theme toggle icon button & install action */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Zone 2: Horizontal UI preset switcher */}
+          <nav
+            aria-label="Layout presets"
+            className="flex min-w-0 justify-center"
+          >
+            <div
+              role="tablist"
+              aria-label="Switch layout preset"
+              className="inline-flex max-w-[46vw] items-center gap-0.5 overflow-x-auto rounded-lg bg-secondary p-1 [scrollbar-width:none] sm:max-w-[50vw]"
+            >
+              {presets.map((preset) => {
+                const isActive = preset.id === activePreset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActivePresetId(preset.id)}
+                    className={`inline-flex min-h-[30px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors sm:px-3 ${
+                      isActive
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {preset.name}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Zone 3: Layout settings, theme toggle, and install action */}
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setLayoutDialogOpen(true)}
+              aria-label="Configure layout and presets"
+              title="Configure layout and presets"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -556,22 +761,53 @@ export default function App() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[36px] min-w-[36px] text-muted-foreground hover:text-foreground"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <PWAInstallButton size="sm" />
+            <PWAInstallButton size="sm" className="h-9 px-2.5 sm:px-3" />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
-        {/* Main Prompt Composer & Live Links */}
-        <section id="generator" className="min-w-0 scroll-mt-24 space-y-8">
-          <HeroCarousel />
+        {!layout.hero.visible &&
+          !layout.prompt.visible &&
+          !layout.providers.visible &&
+          !layout.saved.visible &&
+          !layout.history.visible && (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
+                  <SlidersHorizontal className="h-5 w-5" />
+                </div>
+                <p className="mt-4 text-sm font-semibold text-foreground">
+                  No blocks visible in “{activePreset.name}”
+                </p>
+                <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+                  Turn on one or more blocks in layout settings or switch to another preset in the header.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setLayoutDialogOpen(true)}
+                  className="mt-5"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span>Configure layout</span>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
-          {/* Prompt Editor Card */}
-          <Card className="w-full min-w-0 overflow-hidden">
+        {/* Main Prompt Composer & Live Links */}
+        {(layout.hero.visible || layout.prompt.visible || layout.providers.visible) && (
+          <section id="generator" className="min-w-0 scroll-mt-24 space-y-8">
+            {layout.hero.visible && <HeroCarousel />}
+
+            {/* Prompt Editor Card */}
+            {layout.prompt.visible && (
+              <Card className="w-full min-w-0 overflow-hidden">
             <CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
@@ -607,7 +843,7 @@ export default function App() {
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Preview final
+                    Preview
                   </button>
                 </div>
 
@@ -659,8 +895,8 @@ export default function App() {
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder="Type or paste your prompt here…"
-                    rows={4}
-                    className="min-h-[124px] text-base leading-relaxed"
+                    rows={layout.prompt.compact ? 2 : 4}
+                    className={`${layout.prompt.compact ? 'min-h-[72px]' : 'min-h-[124px]'} text-base leading-relaxed`}
                   />
                 </div>
               ) : (
@@ -668,7 +904,7 @@ export default function App() {
                   role="tabpanel"
                   id="prompt-panel-preview"
                   aria-labelledby="prompt-tab-preview"
-                  className="min-h-[124px] w-full rounded-md border border-input bg-secondary/40 px-3 py-2 text-base leading-relaxed"
+                  className={`${layout.prompt.compact ? 'min-h-[72px]' : 'min-h-[124px]'} w-full rounded-md border border-input bg-secondary/40 px-3 py-2 text-base leading-relaxed`}
                 >
                   {!hasFinalPrompt ? (
                     <p className="text-sm text-muted-foreground">
@@ -684,7 +920,7 @@ export default function App() {
                       {actionSuffix && (
                         <div className={hasRawPrompt ? 'border-t border-border/70 pt-2.5' : ''}>
                           <p className="mb-1 text-xs font-medium text-muted-foreground">
-                            {hasRawPrompt ? 'Appended actions' : 'Selected actions'}
+                            {hasRawPrompt ? 'Actions' : 'Selected actions'}
                           </p>
                           <p className="whitespace-pre-wrap break-words text-foreground">
                             {actionSuffix}
@@ -696,106 +932,136 @@ export default function App() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-                {/* Appendable fast-action buttons: "+" concatenates, label sets single or clears */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs font-medium text-muted-foreground">Actions:</span>
-                  {PROMPT_ACTIONS.map((action) => {
-                    const isSelected = selectedActionIds.includes(action.id);
-                    const isOnlySelected = isSelected && selectedActionIds.length === 1;
-                    return (
-                      <div
-                        key={action.id}
-                        className={`inline-flex min-h-[34px] items-stretch overflow-hidden rounded-lg border transition-colors duration-150 ${
-                          isSelected
-                            ? 'border-accent-foreground/30 bg-accent text-accent-foreground'
-                            : 'border-border bg-secondary text-secondary-foreground'
-                        }`}
+              {(layout.prompt.showActions || layout.prompt.showEncoding || layout.prompt.showStats) && (
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+                  {/* Appendable fast-action buttons: "+" concatenates, label sets single or clears */}
+                  {layout.prompt.showActions ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="mr-1 text-xs font-medium text-muted-foreground">Actions:</span>
+                      {actions.map((action) => {
+                        const isSelected = selectedActionIds.includes(action.id);
+                        const isOnlySelected = isSelected && selectedActionIds.length === 1;
+                        return (
+                          <div
+                            key={action.id}
+                            className={`inline-flex min-h-[34px] items-stretch overflow-hidden rounded-lg border transition-colors duration-150 ${
+                              isSelected
+                                ? 'border-accent-foreground/30 bg-accent text-accent-foreground'
+                                : 'border-border bg-secondary text-secondary-foreground'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleConcatAction(action.id)}
+                              aria-pressed={isSelected}
+                              aria-label={
+                                isSelected
+                                  ? `Remove ${action.label} action`
+                                  : `Append ${action.label} action`
+                              }
+                              title={
+                                isSelected
+                                  ? `Remove ${action.label}`
+                                  : `Add ${action.label} alongside selected actions`
+                              }
+                              className={`inline-flex min-w-[30px] cursor-pointer items-center justify-center border-r px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                isSelected
+                                  ? 'border-accent-foreground/20 hover:bg-accent-foreground/10'
+                                  : 'border-border hover:bg-card hover:text-foreground'
+                              }`}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSingleAction(action.id)}
+                              aria-pressed={isSelected}
+                              title={
+                                isOnlySelected
+                                  ? `Remove ${action.label}`
+                                  : `Use only ${action.label}`
+                              }
+                              className={`inline-flex cursor-pointer items-center whitespace-nowrap px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                                isSelected
+                                  ? 'hover:bg-accent-foreground/10'
+                                  : 'hover:bg-card hover:text-foreground'
+                              }`}
+                            >
+                              {action.label}
+                            </button>
+                          </div>
+                        );
+                      })}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size={actions.length === 0 ? 'sm' : 'icon'}
+                        onClick={() => setManageActionsOpen(true)}
+                        aria-label="Manage actions"
+                        title="Manage actions"
+                        className={
+                          actions.length === 0
+                            ? 'min-h-[34px] text-muted-foreground hover:text-foreground'
+                            : 'h-[34px] w-[34px] text-muted-foreground hover:text-foreground'
+                        }
                       >
-                        <button
-                          type="button"
-                          onClick={() => handleConcatAction(action.id)}
-                          aria-pressed={isSelected}
-                          aria-label={
-                            isSelected
-                              ? `Remove ${action.label} action`
-                              : `Append ${action.label} action`
-                          }
-                          title={
-                            isSelected
-                              ? `Remove ${action.label}`
-                              : `Add ${action.label} alongside selected actions`
-                          }
-                          className={`inline-flex min-w-[30px] cursor-pointer items-center justify-center border-r px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                            isSelected
-                              ? 'border-accent-foreground/20 hover:bg-accent-foreground/10'
-                              : 'border-border hover:bg-card hover:text-foreground'
-                          }`}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectSingleAction(action.id)}
-                          aria-pressed={isSelected}
-                          title={
-                            isOnlySelected
-                              ? `Remove ${action.label}`
-                              : `Use only ${action.label}`
-                          }
-                          className={`inline-flex cursor-pointer items-center whitespace-nowrap px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                            isSelected
-                              ? 'hover:bg-accent-foreground/10'
-                              : 'hover:bg-card hover:text-foreground'
-                          }`}
-                        >
-                          {action.label}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+                        <Settings2 className="h-3.5 w-3.5" />
+                        {actions.length === 0 && <span>Manage actions</span>}
+                      </Button>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
 
-                {/* Space encoding toggle & counts */}
-                <div className="flex flex-wrap items-center gap-4">
-                  <div
-                    role="group"
-                    aria-label="URL space encoding"
-                    className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setEncoding('plus')}
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-md px-2.5 font-mono text-xs font-medium transition-colors ${
-                        encoding === 'plus'
-                          ? 'bg-card text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      + spaces
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEncoding('percent')}
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-md px-2.5 font-mono text-xs font-medium transition-colors ${
-                        encoding === 'percent'
-                          ? 'bg-card text-foreground shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      %20
-                    </button>
-                  </div>
+                  {/* Space encoding toggle & counts */}
+                  {(layout.prompt.showEncoding || layout.prompt.showStats) && (
+                    <div className="flex flex-wrap items-center gap-4">
+                      {layout.prompt.showEncoding && (
+                        <div
+                          role="group"
+                          aria-label="URL space encoding"
+                          className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setEncoding('plus')}
+                            className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-md px-2.5 font-mono text-xs font-medium transition-colors ${
+                              encoding === 'plus'
+                                ? 'bg-card text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            + spaces
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEncoding('percent')}
+                            className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-md px-2.5 font-mono text-xs font-medium transition-colors ${
+                              encoding === 'percent'
+                                ? 'bg-card text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            %20
+                          </button>
+                        </div>
+                      )}
 
-                  <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-                    {wordCount} {wordCount === 1 ? 'word' : 'words'} · {displayCharCount} chars
-                  </span>
+                      {layout.prompt.showStats && (
+                        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                          {wordCount} {wordCount === 1 ? 'word' : 'words'} · {displayCharCount} chars
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </CardContent>
           </Card>
+            )}
 
           {/* Generated Provider Links */}
+          {layout.providers.visible && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -915,7 +1181,7 @@ export default function App() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+              <div className={`grid min-w-0 gap-4 ${layout.providers.columns === 2 ? 'lg:grid-cols-2' : ''}`}>
                 {visibleProviders.map((provider) => (
                   <PromptLinkRow
                     key={provider.id}
@@ -923,6 +1189,7 @@ export default function App() {
                     prompt={finalPrompt}
                     encoding={encoding}
                     hasPrompt={hasFinalPrompt}
+                    showUrlPreview={layout.providers.showUrlPreview}
                     onToggleStar={handleToggleStar}
                     onRemove={handleRemoveProvider}
                     onOpen={handleRecordHistory}
@@ -931,42 +1198,57 @@ export default function App() {
               </div>
             )}
           </div>
+          )}
         </section>
+        )}
 
-        <Separator className="my-12" />
+        {(layout.hero.visible || layout.prompt.visible || layout.providers.visible) &&
+          (layout.saved.visible || layout.history.visible) && <Separator className="my-12" />}
 
         {/* Saved Prompts & Prompt History */}
-        <section className="min-w-0">
-          <div className="grid min-w-0 items-stretch gap-6 lg:grid-cols-2">
-            <div id="saved" className="min-w-0 scroll-mt-24">
-              <SavedPromptsPanel
-                items={savedPrompts}
-                providers={providers}
-                encoding={encoding}
-                onSelect={handleLoadPrompt}
-                onEdit={handleEditSavedPrompt}
-                onDuplicate={handleDuplicateSavedPrompt}
-                onDelete={handleDeleteSaved}
-                onClearAll={handleClearAllSaved}
-                onOpenWithProvider={handleRecordHistoryWithText}
-              />
-            </div>
+        {(layout.saved.visible || layout.history.visible) && (
+          <section className="min-w-0">
+            <div
+              className={`grid min-w-0 items-stretch gap-6 ${
+                layout.saved.visible && layout.history.visible ? 'lg:grid-cols-2' : ''
+              }`}
+            >
+              {layout.saved.visible && (
+                <div id="saved" className="min-w-0 scroll-mt-24">
+                  <SavedPromptsPanel
+                    items={savedPrompts}
+                    providers={providers}
+                    encoding={encoding}
+                    showMeta={layout.saved.showMeta}
+                    onSelect={handleLoadPrompt}
+                    onEdit={handleEditSavedPrompt}
+                    onDuplicate={handleDuplicateSavedPrompt}
+                    onDelete={handleDeleteSaved}
+                    onClearAll={handleClearAllSaved}
+                    onOpenWithProvider={handleRecordHistoryWithText}
+                  />
+                </div>
+              )}
 
-            <div id="history" className="min-w-0 scroll-mt-24">
-              <PromptHistoryPanel
-                items={promptHistory}
-                providers={providers}
-                encoding={encoding}
-                onSelect={handleLoadPrompt}
-                onEdit={handleEditHistoryPrompt}
-                onDuplicate={handleDuplicateHistoryItem}
-                onDelete={handleDeleteHistoryItem}
-                onClearAll={handleClearHistory}
-                onOpenWithProvider={handleRecordHistoryWithText}
-              />
+              {layout.history.visible && (
+                <div id="history" className="min-w-0 scroll-mt-24">
+                  <PromptHistoryPanel
+                    items={promptHistory}
+                    providers={providers}
+                    encoding={encoding}
+                    showMeta={layout.history.showMeta}
+                    onSelect={handleLoadPrompt}
+                    onEdit={handleEditHistoryPrompt}
+                    onDuplicate={handleDuplicateHistoryItem}
+                    onDelete={handleDeleteHistoryItem}
+                    onClearAll={handleClearHistory}
+                    onOpenWithProvider={handleRecordHistoryWithText}
+                  />
+                </div>
+              )}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
 
       {/* Footer with update check (visible on both mobile and desktop) */}
@@ -1012,6 +1294,32 @@ export default function App() {
         onAdd={handleAddCustomProvider}
         samplePrompt={prompt}
         encoding={encoding}
+      />
+
+      {/* Manage Actions Modal */}
+      <ManageActionsDialog
+        open={manageActionsOpen}
+        onClose={() => setManageActionsOpen(false)}
+        actions={actions}
+        onAdd={handleAddAction}
+        onUpdate={handleUpdateAction}
+        onDelete={handleDeleteAction}
+        onReorder={handleReorderActions}
+        onRestoreDefaults={handleRestoreDefaultActions}
+      />
+
+      {/* Layout & Presets Modal */}
+      <LayoutSettingsDialog
+        open={layoutDialogOpen}
+        onClose={() => setLayoutDialogOpen(false)}
+        presets={presets}
+        activePreset={activePreset}
+        onSelectPreset={setActivePresetId}
+        onUpdateComponents={handleUpdatePresetComponents}
+        onCreatePreset={handleCreatePreset}
+        onRenamePreset={handleRenamePreset}
+        onDeletePreset={handleDeletePreset}
+        onResetPreset={handleResetPreset}
       />
 
       {/* Offline status indicator & toast host */}

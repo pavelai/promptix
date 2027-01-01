@@ -29,6 +29,7 @@ export function PromptHistoryPanel({
   items,
   providers,
   encoding,
+  showMeta = true,
   onSelect,
   onEdit,
   onDuplicate,
@@ -39,6 +40,7 @@ export function PromptHistoryPanel({
   items: PromptHistoryItem[];
   providers: AIProvider[];
   encoding: SpaceEncoding;
+  showMeta?: boolean;
   onSelect: (text: string) => void;
   onEdit: (previousText: string, nextText: string) => boolean;
   onDuplicate: (item: PromptHistoryItem) => PromptHistoryItem | null;
@@ -256,29 +258,31 @@ export function PromptHistoryPanel({
                         <p className="line-clamp-2 break-words text-sm font-medium text-foreground transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">
                           {latest.text}
                         </p>
-                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-                          <span>{latest.providerName}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {new Date(latest.createdAt).toLocaleString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                          {count > 1 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>{count} opens</span>
-                            </>
-                          )}
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-0.5 text-foreground/80">
-                            <ArrowUpLeft className="h-3 w-3" />
-                            Load
-                          </span>
-                        </p>
+                        {showMeta && (
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                            <span>{latest.providerName}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {new Date(latest.createdAt).toLocaleString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            {count > 1 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{count} opens</span>
+                              </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-0.5 text-foreground/80">
+                              <ArrowUpLeft className="h-3 w-3" />
+                              Load
+                            </span>
+                          </p>
+                        )}
                       </button>
 
                       <div className="flex flex-wrap items-center gap-1 sm:shrink-0">

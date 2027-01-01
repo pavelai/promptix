@@ -10,6 +10,7 @@ export function PromptLinkRow({
   prompt,
   encoding,
   hasPrompt,
+  showUrlPreview = true,
   onToggleStar,
   onRemove,
   onOpen,
@@ -18,6 +19,7 @@ export function PromptLinkRow({
   prompt: string;
   encoding: SpaceEncoding;
   hasPrompt: boolean;
+  showUrlPreview?: boolean;
   onToggleStar: (id: string) => void;
   onRemove: (id: string) => void;
   onOpen?: (provider: AIProvider) => void;
@@ -138,14 +140,16 @@ export function PromptLinkRow({
         </div>
       </div>
 
-      <div className="w-full min-w-0 overflow-x-auto rounded-xl bg-secondary px-3.5 py-2.5 [scrollbar-width:thin]">
-        <code
-          title={hasPrompt ? generatedUrl : undefined}
-          className="block whitespace-nowrap font-mono text-xs text-foreground"
-        >
-          {hasPrompt ? generatedUrl : 'Enter a prompt above to generate this link'}
-        </code>
-      </div>
+      {showUrlPreview && (
+        <div className="w-full min-w-0 overflow-x-auto rounded-xl bg-secondary px-3.5 py-2.5 [scrollbar-width:thin]">
+          <code
+            title={hasPrompt ? generatedUrl : undefined}
+            className="block whitespace-nowrap font-mono text-xs text-foreground"
+          >
+            {hasPrompt ? generatedUrl : 'Enter a prompt above to generate this link'}
+          </code>
+        </div>
+      )}
     </div>
   );
 }
