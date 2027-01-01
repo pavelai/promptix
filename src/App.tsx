@@ -101,23 +101,33 @@ function readQueryPrompt(): string | null {
   }
 }
 
+function stripLegacyProviderNote(provider: AIProvider, defaultIds: Set<string>): AIProvider {
+  if (defaultIds.has(provider.id) && !provider.isCustom) {
+    const {note: _removed, ...rest} = provider;
+    return rest;
+  }
+  if (provider.note === 'Custom provider') {
+    const {note: _removed, ...rest} = provider;
+    return rest;
+  }
+  return provider;
+}
+
 function loadInitialProviders(): AIProvider[] {
   try {
+    const defaultIds = new Set(DEFAULT_PROVIDERS.map((p) => p.id));
     const stored = localStorage.getItem(PROVIDERS_KEY);
     if (stored !== null) {
       const parsed = JSON.parse(stored) as AIProvider[];
       if (Array.isArray(parsed)) {
-        const defaultIds = new Set(DEFAULT_PROVIDERS.map((p) => p.id));
-        return parsed.map((provider) => {
-          if (!defaultIds.has(provider.id) || provider.isCustom) return provider;
-          const {note: _removed, ...rest} = provider;
-          return rest;
-        });
+        return parsed.map((provider) => stripLegacyProviderNote(provider, defaultIds));
       }
     }
     const legacyRaw = localStorage.getItem(LEGACY_CUSTOM_PROVIDERS_KEY);
     const legacyCustom = legacyRaw ? (JSON.parse(legacyRaw) as AIProvider[]) : [];
-    const customList = Array.isArray(legacyCustom) ? legacyCustom : [];
+    const customList = Array.isArray(legacyCustom)
+      ? legacyCustom.map((provider) => stripLegacyProviderNote(provider, defaultIds))
+      : [];
     return [...DEFAULT_PROVIDERS.map((p) => ({...p})), ...customList];
   } catch {
     return DEFAULT_PROVIDERS.map((p) => ({...p}));

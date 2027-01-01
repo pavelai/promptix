@@ -56,7 +56,6 @@ export function CustomProviderDialog({
       name: cleanedName,
       domain: extractDomain(templateWithPlaceholder),
       urlTemplate: templateWithPlaceholder,
-      note: 'Custom provider',
       isCustom: true,
     };
 
