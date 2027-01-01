@@ -62,24 +62,45 @@ export const DEFAULT_PROVIDERS: AIProvider[] = [
   },
 ];
 
-export const PROMPT_PRESETS: Array<{label: string; text: string}> = [
+export interface PromptAction {
+  id: string;
+  label: string;
+  instruction: string;
+}
+
+export const PROMPT_ACTIONS: PromptAction[] = [
   {
+    id: 'summarize',
     label: 'Summarize',
-    text: 'Summarize the key takeaways from this topic in five concise bullet points.',
+    instruction: 'Summarize the key takeaways concisely.',
   },
   {
+    id: 'explain-simply',
     label: 'Explain simply',
-    text: 'Explain how service workers enable offline web apps using a simple everyday analogy.',
+    instruction: 'Explain this in simple, everyday language.',
   },
   {
+    id: 'code-review',
     label: 'Code review',
-    text: 'Review the following TypeScript function for edge cases, readability, and performance.',
+    instruction: 'Review this for bugs, edge cases, and readability.',
   },
   {
+    id: 'draft-email',
     label: 'Draft email',
-    text: 'Draft a clear, polite follow-up email sharing the project timeline and next steps.',
+    instruction: 'Format the response as a clear, polite email.',
   },
 ];
+
+export function composeFinalPrompt(prompt: string, selectedActionIds: string[]): string {
+  const base = prompt.trim();
+  const instructions = selectedActionIds
+    .map((id) => PROMPT_ACTIONS.find((action) => action.id === id)?.instruction)
+    .filter((text): text is string => Boolean(text));
+  if (instructions.length === 0) return base;
+  const suffix = instructions.join(' ');
+  if (!base) return suffix;
+  return `${base}\n\n${suffix}`;
+}
 
 export function encodePrompt(prompt: string, encoding: SpaceEncoding): string {
   const trimmed = prompt.trim();

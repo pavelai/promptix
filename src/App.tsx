@@ -1,11 +1,9 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
-  Bookmark,
   BookmarkPlus,
   Check,
   ClipboardPaste,
   Copy,
-  History,
   Link2,
   Moon,
   Plus,
@@ -18,6 +16,7 @@ import {
 } from 'lucide-react';
 import {BrandLogo} from '@/src/components/BrandLogo';
 import {CustomProviderDialog} from '@/src/components/CustomProviderDialog';
+import {HeroCarousel} from '@/src/components/HeroCarousel';
 import {OfflineIndicator} from '@/src/components/OfflineIndicator';
 import {PWAInstallButton} from '@/src/components/PWAInstallButton';
 import {PromptHistoryPanel} from '@/src/components/PromptHistoryPanel';
@@ -33,8 +32,9 @@ import {useTheme} from '@/src/hooks/useTheme';
 import {copyTextToClipboard} from '@/src/lib/clipboard';
 import {
   DEFAULT_PROVIDERS,
-  PROMPT_PRESETS,
+  PROMPT_ACTIONS,
   buildPromptUrl,
+  composeFinalPrompt,
   encodePrompt,
   type AIProvider,
   type PromptHistoryItem,
@@ -49,12 +49,6 @@ const SAVED_PROMPTS_KEY = 'promptix-saved-prompts';
 const PROMPT_HISTORY_KEY = 'promptix-prompt-history';
 const PROVIDERS_KEY = 'promptix-providers';
 const LEGACY_CUSTOM_PROVIDERS_KEY = 'promptix-custom-providers';
-
-const navLinks = [
-  {href: '#generator', label: 'Generator', Icon: Link2},
-  {href: '#saved', label: 'Saved', Icon: Bookmark},
-  {href: '#history', label: 'History', Icon: History},
-];
 
 function readQueryPrompt(): string | null {
   try {
@@ -153,6 +147,8 @@ export default function App() {
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [selectedActionIds, setSelectedActionIds] = useState<string[]>([]);
+  const [inputTab, setInputTab] = useState<'edit' | 'preview'>('edit');
 
   const starredCount = useMemo(
     () => providers.filter((provider) => Boolean(provider.starred)).length,
@@ -170,11 +166,21 @@ export default function App() {
     ];
   }, [providers, showOnlyStarred, starredCount]);
 
-  const hasPrompt = prompt.trim().length > 0;
+  const hasRawPrompt = prompt.trim().length > 0;
+  const actionSuffix = useMemo(
+    () => composeFinalPrompt('', selectedActionIds),
+    [selectedActionIds]
+  );
+  const finalPrompt = useMemo(
+    () => composeFinalPrompt(prompt, selectedActionIds),
+    [prompt, selectedActionIds]
+  );
+  const hasFinalPrompt = finalPrompt.trim().length > 0;
   const wordCount = useMemo(() => {
-    const trimmed = prompt.trim();
+    const trimmed = finalPrompt.trim();
     return trimmed ? trimmed.split(/\s+/).length : 0;
-  }, [prompt]);
+  }, [finalPrompt]);
+  const displayCharCount = selectedActionIds.length > 0 ? finalPrompt.length : prompt.length;
 
   // Sync prompt if browser history or URL hash updates #q= / ?q=
   useEffect(() => {
@@ -281,8 +287,8 @@ export default function App() {
   };
 
   const handleSharePrompt = async () => {
-    if (!hasPrompt) return;
-    const encoded = encodePrompt(prompt, encoding);
+    if (!hasFinalPrompt) return;
+    const encoded = encodePrompt(finalPrompt, encoding);
     const shareUrl = `${window.location.origin}${window.location.pathname}#q=${encoded}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -313,11 +319,28 @@ export default function App() {
 
   const handleClearPrompt = () => {
     setPrompt('');
-    textareaRef.current?.focus();
+    setSelectedActionIds([]);
+    setInputTab('edit');
+    window.requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const handleConcatAction = (actionId: string) => {
+    setSelectedActionIds((current) =>
+      current.includes(actionId)
+        ? current.filter((id) => id !== actionId)
+        : [...current, actionId]
+    );
+  };
+
+  const handleSelectSingleAction = (actionId: string) => {
+    setSelectedActionIds((current) =>
+      current.length === 1 && current[0] === actionId ? [] : [actionId]
+    );
   };
 
   const handleLoadPrompt = (text: string) => {
     setPrompt(text);
+    setInputTab('edit');
     toast.success('Prompt loaded');
     window.scrollTo({top: 0, behavior: 'smooth'});
   };
@@ -490,9 +513,9 @@ export default function App() {
   };
 
   const handleCopyAllLinks = async () => {
-    if (!hasPrompt || visibleProviders.length === 0) return;
+    if (!hasFinalPrompt || visibleProviders.length === 0) return;
     const lines = visibleProviders.map(
-      (provider) => `${provider.name}: ${buildPromptUrl(provider.urlTemplate, prompt, encoding)}`
+      (provider) => `${provider.name}: ${buildPromptUrl(provider.urlTemplate, finalPrompt, encoding)}`
     );
     const ok = await copyTextToClipboard(lines.join('\n'));
     if (ok) {
@@ -515,32 +538,28 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
           {/* Zone 1: Brand mark & wordmark */}
-          <a
-            href="#generator"
-            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80"
+          <button
+            type="button"
+            onClick={() => window.scrollTo({top: 0, behavior: 'smooth'})}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
           >
             <BrandLogo className="h-7 w-7 shrink-0" />
             <span>promptix</span>
-          </a>
+          </button>
 
-          {/* Zone 2: Concise single-line nav links */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex"
-          >
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-foreground"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-
-          {/* Zone 3: Single primary action */}
-          <div className="flex shrink-0 items-center">
+          {/* Zone 2: Theme toggle icon button & install action */}
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="min-h-[36px] min-w-[36px] text-muted-foreground hover:text-foreground"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             <PWAInstallButton size="sm" />
           </div>
         </div>
@@ -549,39 +568,48 @@ export default function App() {
       <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-8 sm:px-6 md:pb-16 md:pt-12 lg:px-8">
         {/* Main Prompt Composer & Live Links */}
         <section id="generator" className="min-w-0 scroll-mt-24 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-2">
-              <h1
-                className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl"
-                style={{textWrap: 'balance'}}
-              >
-                Generate AI prompt links
-              </h1>
-              <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Write your prompt once, then copy or open a ready-to-use link for any AI provider. Star chats to show them by default.
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[40px]"
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
-            </Button>
-          </div>
+          <HeroCarousel />
 
           {/* Prompt Editor Card */}
           <Card className="w-full min-w-0 overflow-hidden">
             <CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label htmlFor="prompt-input" className="text-sm font-semibold text-foreground">
-                  Prompt text
-                </label>
+                <div
+                  role="tablist"
+                  aria-label="Prompt editor view"
+                  className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    id="prompt-tab-edit"
+                    aria-selected={inputTab === 'edit'}
+                    aria-controls="prompt-panel-edit"
+                    onClick={() => setInputTab('edit')}
+                    className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
+                      inputTab === 'edit'
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Prompt
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="prompt-tab-preview"
+                    aria-selected={inputTab === 'preview'}
+                    aria-controls="prompt-panel-preview"
+                    onClick={() => setInputTab('preview')}
+                    className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
+                      inputTab === 'preview'
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Preview final
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={handlePaste}>
@@ -593,7 +621,7 @@ export default function App() {
                     variant="outline"
                     size="sm"
                     onClick={handleSavePrompt}
-                    disabled={!hasPrompt}
+                    disabled={!hasRawPrompt}
                   >
                     <BookmarkPlus className="h-3.5 w-3.5" />
                     <span>Save prompt</span>
@@ -603,7 +631,7 @@ export default function App() {
                     variant={copiedShare ? 'accent' : 'outline'}
                     size="sm"
                     onClick={handleSharePrompt}
-                    disabled={!hasPrompt}
+                    disabled={!hasFinalPrompt}
                   >
                     {copiedShare ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
                     <span>{copiedShare ? 'Link copied' : 'Share'}</span>
@@ -613,7 +641,7 @@ export default function App() {
                     variant="ghost"
                     size="sm"
                     onClick={handleClearPrompt}
-                    disabled={!prompt}
+                    disabled={!prompt && selectedActionIds.length === 0}
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -622,30 +650,110 @@ export default function App() {
                 </div>
               </div>
 
-              <Textarea
-                ref={textareaRef}
-                id="prompt-input"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Type or paste your prompt here…"
-                rows={4}
-                className="min-h-[124px] text-base leading-relaxed"
-              />
+              {inputTab === 'edit' ? (
+                <div role="tabpanel" id="prompt-panel-edit" aria-labelledby="prompt-tab-edit">
+                  <Textarea
+                    ref={textareaRef}
+                    id="prompt-input"
+                    aria-label="Prompt text"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="Type or paste your prompt here…"
+                    rows={4}
+                    className="min-h-[124px] text-base leading-relaxed"
+                  />
+                </div>
+              ) : (
+                <div
+                  role="tabpanel"
+                  id="prompt-panel-preview"
+                  aria-labelledby="prompt-tab-preview"
+                  className="min-h-[124px] w-full rounded-md border border-input bg-secondary/40 px-3 py-2 text-base leading-relaxed"
+                >
+                  {!hasFinalPrompt ? (
+                    <p className="text-sm text-muted-foreground">
+                      Type a prompt or select an action below to preview the final prompt sent in the link.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {hasRawPrompt && (
+                        <p className="whitespace-pre-wrap break-words text-foreground">
+                          {prompt.trim()}
+                        </p>
+                      )}
+                      {actionSuffix && (
+                        <div className={hasRawPrompt ? 'border-t border-border/70 pt-2.5' : ''}>
+                          <p className="mb-1 text-xs font-medium text-muted-foreground">
+                            {hasRawPrompt ? 'Appended actions' : 'Selected actions'}
+                          </p>
+                          <p className="whitespace-pre-wrap break-words text-foreground">
+                            {actionSuffix}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-                {/* Interactive quick-fill presets */}
+                {/* Appendable fast-action buttons: "+" concatenates, label sets single or clears */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs font-medium text-muted-foreground">Try:</span>
-                  {PROMPT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => setPrompt(preset.text)}
-                      className="inline-flex min-h-[34px] cursor-pointer items-center whitespace-nowrap rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
+                  <span className="mr-1 text-xs font-medium text-muted-foreground">Actions:</span>
+                  {PROMPT_ACTIONS.map((action) => {
+                    const isSelected = selectedActionIds.includes(action.id);
+                    const isOnlySelected = isSelected && selectedActionIds.length === 1;
+                    return (
+                      <div
+                        key={action.id}
+                        className={`inline-flex min-h-[34px] items-stretch overflow-hidden rounded-lg border transition-colors duration-150 ${
+                          isSelected
+                            ? 'border-accent-foreground/30 bg-accent text-accent-foreground'
+                            : 'border-border bg-secondary text-secondary-foreground'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleConcatAction(action.id)}
+                          aria-pressed={isSelected}
+                          aria-label={
+                            isSelected
+                              ? `Remove ${action.label} action`
+                              : `Append ${action.label} action`
+                          }
+                          title={
+                            isSelected
+                              ? `Remove ${action.label}`
+                              : `Add ${action.label} alongside selected actions`
+                          }
+                          className={`inline-flex min-w-[30px] cursor-pointer items-center justify-center border-r px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                            isSelected
+                              ? 'border-accent-foreground/20 hover:bg-accent-foreground/10'
+                              : 'border-border hover:bg-card hover:text-foreground'
+                          }`}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSingleAction(action.id)}
+                          aria-pressed={isSelected}
+                          title={
+                            isOnlySelected
+                              ? `Remove ${action.label}`
+                              : `Use only ${action.label}`
+                          }
+                          className={`inline-flex cursor-pointer items-center whitespace-nowrap px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                            isSelected
+                              ? 'hover:bg-accent-foreground/10'
+                              : 'hover:bg-card hover:text-foreground'
+                          }`}
+                        >
+                          {action.label}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Space encoding toggle & counts */}
@@ -680,7 +788,7 @@ export default function App() {
                   </div>
 
                   <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-                    {wordCount} {wordCount === 1 ? 'word' : 'words'} · {prompt.length} chars
+                    {wordCount} {wordCount === 1 ? 'word' : 'words'} · {displayCharCount} chars
                   </span>
                 </div>
               </div>
@@ -762,7 +870,7 @@ export default function App() {
                   variant="secondary"
                   size="sm"
                   onClick={handleCopyAllLinks}
-                  disabled={!hasPrompt || visibleProviders.length === 0}
+                  disabled={!hasFinalPrompt || visibleProviders.length === 0}
                   className="min-h-[38px]"
                 >
                   {copiedAll ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -812,9 +920,9 @@ export default function App() {
                   <PromptLinkRow
                     key={provider.id}
                     provider={provider}
-                    prompt={prompt}
+                    prompt={finalPrompt}
                     encoding={encoding}
-                    hasPrompt={hasPrompt}
+                    hasPrompt={hasFinalPrompt}
                     onToggleStar={handleToggleStar}
                     onRemove={handleRemoveProvider}
                     onOpen={handleRecordHistory}
@@ -862,7 +970,7 @@ export default function App() {
       </main>
 
       {/* Footer with update check (visible on both mobile and desktop) */}
-      <footer className="border-t border-border bg-background pb-20 md:pb-0">
+      <footer className="border-t border-border bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>promptix · Offline-ready AI prompt link generator</span>
@@ -893,33 +1001,9 @@ export default function App() {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Check for updates</span>
             </Button>
-            <div className="hidden items-center gap-4 pl-2 md:flex">
-              <a href="#generator" className="transition-colors hover:text-foreground">Generator</a>
-              <a href="#saved" className="transition-colors hover:text-foreground">Saved</a>
-              <a href="#history" className="transition-colors hover:text-foreground">History</a>
-            </div>
           </div>
         </div>
       </footer>
-
-      {/* Compact Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="pb-safe fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
-      >
-        <div className="grid h-14 grid-cols-3 items-center">
-          {navLinks.map(({href, label, Icon}) => (
-            <a
-              key={href}
-              href={href}
-              className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground transition-colors active:text-foreground"
-            >
-              <Icon className="h-5 w-5" />
-              <span>{label}</span>
-            </a>
-          ))}
-        </div>
-      </nav>
 
       {/* Custom Provider Modal */}
       <CustomProviderDialog
