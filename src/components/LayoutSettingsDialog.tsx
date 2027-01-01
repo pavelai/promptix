@@ -1,4 +1,4 @@
-import {useState, type FormEvent} from 'react';
+import {useEffect, useState, type FormEvent} from 'react';
 import {
   Check,
   ChevronDown,
@@ -66,8 +66,7 @@ export function LayoutSettingsDialog({
   open,
   onClose,
   presets,
-  activePreset,
-  onSelectPreset,
+  activePresetId,
   onUpdateComponents,
   onCreatePreset,
   onRenamePreset,
@@ -77,14 +76,14 @@ export function LayoutSettingsDialog({
   open: boolean;
   onClose: () => void;
   presets: LayoutPreset[];
-  activePreset: LayoutPreset;
-  onSelectPreset: (id: string) => void;
+  activePresetId: string;
   onUpdateComponents: (presetId: string, next: LayoutComponentsConfig) => void;
-  onCreatePreset: (name: string, baseComponents: LayoutComponentsConfig) => void;
+  onCreatePreset: (name: string, baseComponents: LayoutComponentsConfig) => LayoutPreset;
   onRenamePreset: (presetId: string, nextName: string) => void;
   onDeletePreset: (presetId: string) => void;
   onResetPreset: (presetId: string) => void;
 }) {
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(activePresetId);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
@@ -95,8 +94,24 @@ export function LayoutSettingsDialog({
 
   const [expandedBlock, setExpandedBlock] = useState<LayoutBlockKey | null>(null);
 
-  const isModifiedBuiltIn = isPresetModifiedFromDefault(activePreset);
-  const components = activePreset.components;
+  // Sync the initially configured preset to the app's active preset when opening
+  useEffect(() => {
+    if (open) {
+      setSelectedPresetId(activePresetId);
+      setCreating(false);
+      setCreateError(null);
+      setRenaming(false);
+      setRenameError(null);
+    }
+  }, [open, activePresetId]);
+
+  const selectedPreset =
+    presets.find((preset) => preset.id === selectedPresetId) ??
+    presets.find((preset) => preset.id === activePresetId) ??
+    presets[0];
+
+  const isModifiedBuiltIn = isPresetModifiedFromDefault(selectedPreset);
+  const components = selectedPreset.components;
 
   const closeModal = () => {
     setCreating(false);
@@ -112,7 +127,7 @@ export function LayoutSettingsDialog({
     key: K,
     patch: Partial<LayoutComponentsConfig[K]>
   ) => {
-    onUpdateComponents(activePreset.id, {
+    onUpdateComponents(selectedPreset.id, {
       ...components,
       [key]: {
         ...components[key],
@@ -132,7 +147,8 @@ export function LayoutSettingsDialog({
       setCreateError('A preset with this name already exists.');
       return;
     }
-    onCreatePreset(cleaned, cloneComponentsConfig(components));
+    const created = onCreatePreset(cleaned, cloneComponentsConfig(components));
+    setSelectedPresetId(created.id);
     setNewName('');
     setCreateError(null);
     setCreating(false);
@@ -141,7 +157,7 @@ export function LayoutSettingsDialog({
 
   const handleStartRename = () => {
     setRenaming(true);
-    setRenameDraft(activePreset.name);
+    setRenameDraft(selectedPreset.name);
     setRenameError(null);
   };
 
@@ -154,28 +170,44 @@ export function LayoutSettingsDialog({
     }
     if (
       presets.some(
-        (p) => p.id !== activePreset.id && p.name.toLowerCase() === cleaned.toLowerCase()
+        (p) => p.id !== selectedPreset.id && p.name.toLowerCase() === cleaned.toLowerCase()
       )
     ) {
       setRenameError('Another preset already uses that name.');
       return;
     }
-    onRenamePreset(activePreset.id, cleaned);
+    onRenamePreset(selectedPreset.id, cleaned);
     setRenaming(false);
     setRenameError(null);
     toast.success(`Renamed preset to "${cleaned}"`);
   };
 
-  const handleDuplicateActive = () => {
-    const base = activePreset.name;
+  const handleDuplicateSelected = () => {
+    const base = selectedPreset.name;
     let candidate = `${base} copy`;
     let index = 2;
     while (presets.some((p) => p.name.toLowerCase() === candidate.toLowerCase())) {
       candidate = `${base} copy ${index}`;
       index += 1;
     }
-    onCreatePreset(candidate, cloneComponentsConfig(components));
+    const created = onCreatePreset(candidate, cloneComponentsConfig(components));
+    setSelectedPresetId(created.id);
     toast.success(`Created "${candidate}"`);
+  };
+
+  const handleDeleteSelected = () => {
+    const targetId = selectedPreset.id;
+    const remaining = presets.filter((p) => p.id !== targetId);
+    onDeletePreset(targetId);
+    if (remaining.length > 0) {
+      setSelectedPresetId(
+        remaining.some((p) => p.id === activePresetId)
+          ? activePresetId
+          : remaining.some((p) => p.id === 'full')
+            ? 'full'
+            : remaining[0].id
+      );
+    }
   };
 
   return (
@@ -183,7 +215,7 @@ export function LayoutSettingsDialog({
       open={open}
       onClose={closeModal}
       title="Layout & presets"
-      description="Switch UI presets, toggle blocks, and tune each component."
+      description="Configure any preset without changing the active view. Switch presets from the header."
       className="max-w-lg"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -208,7 +240,7 @@ export function LayoutSettingsDialog({
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Starts with the current settings from <strong className="font-medium text-foreground">{activePreset.name}</strong>.
+                Starts with the current settings from <strong className="font-medium text-foreground">{selectedPreset.name}</strong>.
               </p>
             </div>
             {createError && (
@@ -246,7 +278,7 @@ export function LayoutSettingsDialog({
                   className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-secondary p-1"
                 >
                   {presets.map((preset) => {
-                    const isSelected = preset.id === activePreset.id;
+                    const isSelected = preset.id === selectedPreset.id;
                     return (
                       <button
                         key={preset.id}
@@ -254,7 +286,7 @@ export function LayoutSettingsDialog({
                         role="tab"
                         aria-selected={isSelected}
                         onClick={() => {
-                          onSelectPreset(preset.id);
+                          setSelectedPresetId(preset.id);
                           setRenaming(false);
                           setRenameError(null);
                         }}
@@ -288,20 +320,20 @@ export function LayoutSettingsDialog({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={handleDuplicateActive}
-                    aria-label={`Duplicate ${activePreset.name} preset`}
+                    onClick={handleDuplicateSelected}
+                    aria-label={`Duplicate ${selectedPreset.name} preset`}
                     title="Duplicate preset"
                     className="h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
                     <CopyPlus className="h-3.5 w-3.5" />
                   </Button>
-                  {!activePreset.isBuiltIn && (
+                  {!selectedPreset.isBuiltIn && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       onClick={handleStartRename}
-                      aria-label={`Rename ${activePreset.name} preset`}
+                      aria-label={`Rename ${selectedPreset.name} preset`}
                       title="Rename preset"
                       className="h-8 w-8 text-muted-foreground hover:text-foreground"
                     >
@@ -401,21 +433,74 @@ export function LayoutSettingsDialog({
                       <div className="space-y-2.5 border-t border-border/80 bg-secondary/35 px-3.5 py-3">
                         {block.key === 'prompt' && (
                           <>
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-xs font-medium text-foreground">
+                                Input mode
+                              </span>
+                              <div
+                                role="group"
+                                aria-label="Prompt input mode"
+                                className="inline-flex items-center gap-0.5 rounded-lg bg-secondary p-0.5"
+                              >
+                                {(
+                                  [
+                                    {value: 'simple', label: 'Simple'},
+                                    {value: 'extended', label: 'Extended'},
+                                  ] as const
+                                ).map((option) => (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() =>
+                                      handlePatch(
+                                        'prompt',
+                                        option.value === 'simple'
+                                          ? {
+                                              mode: 'simple',
+                                              showActions: false,
+                                              showEncoding: false,
+                                            }
+                                          : {
+                                              mode: 'extended',
+                                              showActions: true,
+                                              showEncoding: true,
+                                            }
+                                      )
+                                    }
+                                    className={`inline-flex min-h-[26px] cursor-pointer items-center rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                      components.prompt.mode === option.value
+                                        ? 'bg-card text-foreground shadow-sm'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                  >
+                                    {option.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
                             <OptionToggleRow
                               label="Compact editor height"
                               checked={components.prompt.compact}
                               onChange={(checked) => handlePatch('prompt', {compact: checked})}
                             />
-                            <OptionToggleRow
-                              label="Show actions bar"
-                              checked={components.prompt.showActions}
-                              onChange={(checked) => handlePatch('prompt', {showActions: checked})}
-                            />
-                            <OptionToggleRow
-                              label="Show encoding toggle (+ / %20)"
-                              checked={components.prompt.showEncoding}
-                              onChange={(checked) => handlePatch('prompt', {showEncoding: checked})}
-                            />
+                            {components.prompt.mode === 'extended' && (
+                              <>
+                                <OptionToggleRow
+                                  label="Show actions bar"
+                                  checked={components.prompt.showActions}
+                                  onChange={(checked) =>
+                                    handlePatch('prompt', {showActions: checked})
+                                  }
+                                />
+                                <OptionToggleRow
+                                  label="Show encoding toggle (+ / %20)"
+                                  checked={components.prompt.showEncoding}
+                                  onChange={(checked) =>
+                                    handlePatch('prompt', {showEncoding: checked})
+                                  }
+                                />
+                              </>
+                            )}
                             <OptionToggleRow
                               label="Show word & character count"
                               checked={components.prompt.showStats}
@@ -486,17 +571,17 @@ export function LayoutSettingsDialog({
             {/* Pinned Footer */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <div className="flex items-center gap-2">
-                {activePreset.isBuiltIn ? (
+                {selectedPreset.isBuiltIn ? (
                   isModifiedBuiltIn && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => onResetPreset(activePreset.id)}
+                      onClick={() => onResetPreset(selectedPreset.id)}
                       className="text-muted-foreground hover:text-foreground"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reset {activePreset.name}</span>
+                      <span>Reset {selectedPreset.name}</span>
                     </Button>
                   )
                 ) : (
@@ -504,7 +589,7 @@ export function LayoutSettingsDialog({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => onDeletePreset(activePreset.id)}
+                    onClick={handleDeleteSelected}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

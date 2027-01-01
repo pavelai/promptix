@@ -2,8 +2,11 @@ export interface HeroBlockConfig {
   visible: boolean;
 }
 
+export type PromptInputMode = 'simple' | 'extended';
+
 export interface PromptInputBlockConfig {
   visible: boolean;
+  mode: PromptInputMode;
   compact: boolean;
   showActions: boolean;
   showEncoding: boolean;
@@ -46,6 +49,7 @@ export interface LayoutPreset {
 export const LAYOUT_PRESETS_KEY = 'promptix-layout-presets';
 export const ACTIVE_PRESET_KEY = 'promptix-active-preset-id';
 const LIGHT_HERO_MIGRATION_KEY = 'promptix-layout-light-hero-v1';
+const PROMPT_MODE_MIGRATION_KEY = 'promptix-layout-prompt-mode-v1';
 
 export const DEFAULT_LIGHT_PRESET: LayoutPreset = {
   id: 'light',
@@ -55,9 +59,10 @@ export const DEFAULT_LIGHT_PRESET: LayoutPreset = {
     hero: {visible: true},
     prompt: {
       visible: true,
+      mode: 'simple',
       compact: false,
-      showActions: true,
-      showEncoding: true,
+      showActions: false,
+      showEncoding: false,
       showStats: true,
     },
     providers: {
@@ -78,6 +83,7 @@ export const DEFAULT_FULL_PRESET: LayoutPreset = {
     hero: {visible: true},
     prompt: {
       visible: true,
+      mode: 'extended',
       compact: false,
       showActions: true,
       showEncoding: true,
@@ -139,6 +145,10 @@ function normalizeComponents(
     prompt: {
       visible:
         typeof raw?.prompt?.visible === 'boolean' ? raw.prompt.visible : fallback.prompt.visible,
+      mode:
+        raw?.prompt?.mode === 'simple' || raw?.prompt?.mode === 'extended'
+          ? raw.prompt.mode
+          : fallback.prompt.mode,
       compact:
         typeof raw?.prompt?.compact === 'boolean' ? raw.prompt.compact : fallback.prompt.compact,
       showActions:
@@ -221,6 +231,25 @@ export function loadInitialPresets(): LayoutPreset[] {
           lightPreset.components.hero.visible = true;
         }
         localStorage.setItem(LIGHT_HERO_MIGRATION_KEY, '1');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    // One-time migration: set Light preset prompt block to Simple mode (no actions, preview, or spaces toggle)
+    try {
+      if (!localStorage.getItem(PROMPT_MODE_MIGRATION_KEY)) {
+        const lightPreset = normalized.find((p) => p.id === 'light');
+        if (lightPreset) {
+          lightPreset.components.prompt.mode = 'simple';
+          lightPreset.components.prompt.showActions = false;
+          lightPreset.components.prompt.showEncoding = false;
+        }
+        const fullPreset = normalized.find((p) => p.id === 'full');
+        if (fullPreset) {
+          fullPreset.components.prompt.mode = 'extended';
+        }
+        localStorage.setItem(PROMPT_MODE_MIGRATION_KEY, '1');
       }
     } catch {
       // Ignore storage errors

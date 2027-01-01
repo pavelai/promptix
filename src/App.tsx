@@ -213,21 +213,27 @@ export default function App() {
     ];
   }, [providers, showOnlyStarred, starredCount]);
 
+  const isExtendedPromptMode = layout.prompt.mode === 'extended';
+  const showPromptActions = isExtendedPromptMode && layout.prompt.showActions;
+  const showPromptEncoding = isExtendedPromptMode && layout.prompt.showEncoding;
+  const effectiveInputTab = isExtendedPromptMode ? inputTab : 'edit';
+  const effectiveActionIds = showPromptActions ? selectedActionIds : [];
+
   const hasRawPrompt = prompt.trim().length > 0;
   const actionSuffix = useMemo(
-    () => composeFinalPrompt('', selectedActionIds, actions),
-    [selectedActionIds, actions]
+    () => composeFinalPrompt('', effectiveActionIds, actions),
+    [effectiveActionIds, actions]
   );
   const finalPrompt = useMemo(
-    () => composeFinalPrompt(prompt, selectedActionIds, actions),
-    [prompt, selectedActionIds, actions]
+    () => composeFinalPrompt(prompt, effectiveActionIds, actions),
+    [prompt, effectiveActionIds, actions]
   );
   const hasFinalPrompt = finalPrompt.trim().length > 0;
   const wordCount = useMemo(() => {
     const trimmed = finalPrompt.trim();
     return trimmed ? trimmed.split(/\s+/).length : 0;
   }, [finalPrompt]);
-  const displayCharCount = selectedActionIds.length > 0 ? finalPrompt.length : prompt.length;
+  const displayCharCount = effectiveActionIds.length > 0 ? finalPrompt.length : prompt.length;
 
   // Sync prompt if browser history or URL hash updates #q= / ?q=
   useEffect(() => {
@@ -320,7 +326,10 @@ export default function App() {
     );
   };
 
-  const handleCreatePreset = (name: string, baseComponents: LayoutComponentsConfig) => {
+  const handleCreatePreset = (
+    name: string,
+    baseComponents: LayoutComponentsConfig
+  ): LayoutPreset => {
     const newPreset: LayoutPreset = {
       id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name,
@@ -328,7 +337,7 @@ export default function App() {
       components: baseComponents,
     };
     setPresets((current) => [...current, newPreset]);
-    setActivePresetId(newPreset.id);
+    return newPreset;
   };
 
   const handleRenamePreset = (presetId: string, nextName: string) => {
@@ -810,58 +819,66 @@ export default function App() {
               <Card className="w-full min-w-0 overflow-hidden">
             <CardContent className="min-w-0 space-y-4 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
-                  role="tablist"
-                  aria-label="Prompt editor view"
-                  className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    id="prompt-tab-edit"
-                    aria-selected={inputTab === 'edit'}
-                    aria-controls="prompt-panel-edit"
-                    onClick={() => setInputTab('edit')}
-                    className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
-                      inputTab === 'edit'
-                        ? 'bg-card text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                {isExtendedPromptMode ? (
+                  <div
+                    role="tablist"
+                    aria-label="Prompt editor view"
+                    className="inline-flex items-center gap-1 rounded-lg bg-secondary p-1"
                   >
-                    Prompt
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    id="prompt-tab-preview"
-                    aria-selected={inputTab === 'preview'}
-                    aria-controls="prompt-panel-preview"
-                    onClick={() => setInputTab('preview')}
-                    className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
-                      inputTab === 'preview'
-                        ? 'bg-card text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Preview
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="prompt-tab-edit"
+                      aria-selected={effectiveInputTab === 'edit'}
+                      aria-controls="prompt-panel-edit"
+                      onClick={() => setInputTab('edit')}
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
+                        effectiveInputTab === 'edit'
+                          ? 'bg-card text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Prompt
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      id="prompt-tab-preview"
+                      aria-selected={effectiveInputTab === 'preview'}
+                      aria-controls="prompt-panel-preview"
+                      onClick={() => setInputTab('preview')}
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors ${
+                        effectiveInputTab === 'preview'
+                          ? 'bg-card text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Preview
+                    </button>
+                  </div>
+                ) : (
+                  <label htmlFor="prompt-input" className="text-sm font-semibold text-foreground">
+                    Prompt text
+                  </label>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" size="sm" onClick={handlePaste}>
                     <ClipboardPaste className="h-3.5 w-3.5" />
                     <span>Paste</span>
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSavePrompt}
-                    disabled={!hasRawPrompt}
-                  >
-                    <BookmarkPlus className="h-3.5 w-3.5" />
-                    <span>Save prompt</span>
-                  </Button>
+                  {isExtendedPromptMode && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSavePrompt}
+                      disabled={!hasRawPrompt}
+                    >
+                      <BookmarkPlus className="h-3.5 w-3.5" />
+                      <span>Save prompt</span>
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant={copiedShare ? 'accent' : 'outline'}
@@ -877,7 +894,7 @@ export default function App() {
                     variant="ghost"
                     size="sm"
                     onClick={handleClearPrompt}
-                    disabled={!prompt && selectedActionIds.length === 0}
+                    disabled={!prompt && effectiveActionIds.length === 0}
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -886,8 +903,12 @@ export default function App() {
                 </div>
               </div>
 
-              {inputTab === 'edit' ? (
-                <div role="tabpanel" id="prompt-panel-edit" aria-labelledby="prompt-tab-edit">
+              {effectiveInputTab === 'edit' ? (
+                <div
+                  role={isExtendedPromptMode ? 'tabpanel' : undefined}
+                  id="prompt-panel-edit"
+                  aria-labelledby={isExtendedPromptMode ? 'prompt-tab-edit' : undefined}
+                >
                   <Textarea
                     ref={textareaRef}
                     id="prompt-input"
@@ -932,10 +953,14 @@ export default function App() {
                 </div>
               )}
 
-              {(layout.prompt.showActions || layout.prompt.showEncoding || layout.prompt.showStats) && (
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
+              {(showPromptActions || showPromptEncoding || layout.prompt.showStats) && (
+                <div
+                  className={`flex flex-wrap items-center gap-4 border-t border-border pt-4 ${
+                    showPromptActions ? 'justify-between' : 'justify-end'
+                  }`}
+                >
                   {/* Appendable fast-action buttons: "+" concatenates, label sets single or clears */}
-                  {layout.prompt.showActions ? (
+                  {showPromptActions && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="mr-1 text-xs font-medium text-muted-foreground">Actions:</span>
                       {actions.map((action) => {
@@ -1009,14 +1034,12 @@ export default function App() {
                         {actions.length === 0 && <span>Manage actions</span>}
                       </Button>
                     </div>
-                  ) : (
-                    <span />
                   )}
 
                   {/* Space encoding toggle & counts */}
-                  {(layout.prompt.showEncoding || layout.prompt.showStats) && (
+                  {(showPromptEncoding || layout.prompt.showStats) && (
                     <div className="flex flex-wrap items-center gap-4">
-                      {layout.prompt.showEncoding && (
+                      {showPromptEncoding && (
                         <div
                           role="group"
                           aria-label="URL space encoding"
@@ -1313,8 +1336,7 @@ export default function App() {
         open={layoutDialogOpen}
         onClose={() => setLayoutDialogOpen(false)}
         presets={presets}
-        activePreset={activePreset}
-        onSelectPreset={setActivePresetId}
+        activePresetId={activePreset.id}
         onUpdateComponents={handleUpdatePresetComponents}
         onCreatePreset={handleCreatePreset}
         onRenamePreset={handleRenamePreset}
