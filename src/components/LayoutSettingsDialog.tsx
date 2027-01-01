@@ -384,7 +384,7 @@ export function LayoutSettingsDialog({
             </div>
 
             {/* Scrollable Block Visibility & Component Settings */}
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]">
               {BLOCK_META.map((block) => {
                 const isVisible = components[block.key].visible;
                 const isExpanded = expandedBlock === block.key && block.hasOptions;
@@ -396,10 +396,53 @@ export function LayoutSettingsDialog({
                   >
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="truncate text-sm font-semibold text-foreground">
                             {block.title}
                           </span>
+                          {block.key === 'prompt' && (
+                            <div
+                              role="group"
+                              aria-label="Prompt input mode"
+                              className="inline-flex items-center gap-0.5 rounded-md bg-secondary p-0.5"
+                            >
+                              {(
+                                [
+                                  {value: 'simple', label: 'Simple'},
+                                  {value: 'extended', label: 'Extended'},
+                                ] as const
+                              ).map((option) => (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() =>
+                                    handlePatch(
+                                      'prompt',
+                                      option.value === 'simple'
+                                        ? {
+                                            mode: 'simple',
+                                            showActions: false,
+                                            showEncoding: false,
+                                          }
+                                        : {
+                                            mode: 'extended',
+                                            showActions: true,
+                                            showEncoding: true,
+                                          }
+                                    )
+                                  }
+                                  aria-pressed={components.prompt.mode === option.value}
+                                  className={`inline-flex min-h-[24px] cursor-pointer items-center rounded px-2 text-xs font-medium transition-colors ${
+                                    components.prompt.mode === option.value
+                                      ? 'bg-card text-foreground shadow-sm'
+                                      : 'text-muted-foreground hover:text-foreground'
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           {block.hasOptions && (
                             <button
                               type="button"
@@ -433,51 +476,6 @@ export function LayoutSettingsDialog({
                       <div className="space-y-2.5 border-t border-border/80 bg-secondary/35 px-3.5 py-3">
                         {block.key === 'prompt' && (
                           <>
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="text-xs font-medium text-foreground">
-                                Input mode
-                              </span>
-                              <div
-                                role="group"
-                                aria-label="Prompt input mode"
-                                className="inline-flex items-center gap-0.5 rounded-lg bg-secondary p-0.5"
-                              >
-                                {(
-                                  [
-                                    {value: 'simple', label: 'Simple'},
-                                    {value: 'extended', label: 'Extended'},
-                                  ] as const
-                                ).map((option) => (
-                                  <button
-                                    key={option.value}
-                                    type="button"
-                                    onClick={() =>
-                                      handlePatch(
-                                        'prompt',
-                                        option.value === 'simple'
-                                          ? {
-                                              mode: 'simple',
-                                              showActions: false,
-                                              showEncoding: false,
-                                            }
-                                          : {
-                                              mode: 'extended',
-                                              showActions: true,
-                                              showEncoding: true,
-                                            }
-                                      )
-                                    }
-                                    className={`inline-flex min-h-[26px] cursor-pointer items-center rounded-md px-2.5 text-xs font-medium transition-colors ${
-                                      components.prompt.mode === option.value
-                                        ? 'bg-card text-foreground shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                    }`}
-                                  >
-                                    {option.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
                             <OptionToggleRow
                               label="Compact editor height"
                               checked={components.prompt.compact}

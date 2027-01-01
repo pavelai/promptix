@@ -24,11 +24,22 @@ export function ModalDialog({
         onClose();
       }
     };
-    const previousOverflow = document.body.style.overflow;
+    const root = document.documentElement;
+    const previousRootOverflow = root.style.overflow;
+    const previousRootOverscroll = root.style.overscrollBehavior;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousBodyOverscroll = document.body.style.overscrollBehavior;
+
+    root.style.overflow = 'hidden';
+    root.style.overscrollBehavior = 'none';
     document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      root.style.overflow = previousRootOverflow;
+      root.style.overscrollBehavior = previousRootOverscroll;
+      document.body.style.overflow = previousBodyOverflow;
+      document.body.style.overscrollBehavior = previousBodyOverscroll;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);
@@ -37,7 +48,7 @@ export function ModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden overscroll-none bg-slate-950/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -45,7 +56,7 @@ export function ModalDialog({
     >
       <div
         className={cn(
-          'relative flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:max-h-[85dvh] sm:rounded-2xl sm:p-6',
+          'relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-border bg-card p-4 text-card-foreground shadow-xl sm:max-h-[85dvh] sm:rounded-2xl sm:p-6',
           className
         )}
         onClick={(e) => e.stopPropagation()}
@@ -67,7 +78,9 @@ export function ModalDialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+        <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </div>
     </div>
   );

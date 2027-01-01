@@ -190,7 +190,7 @@ export function ManageActionsDialog({
         {adding ? (
           <form
             onSubmit={handleAddSubmit}
-            className="space-y-3 overflow-y-auto rounded-xl border border-border bg-secondary/40 p-3.5"
+            className="space-y-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-secondary/40 p-3.5"
           >
             <div className="space-y-1">
               <label
@@ -269,7 +269,7 @@ export function ManageActionsDialog({
         ) : (
           <div
             ref={listRef}
-            className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5 [scrollbar-width:thin]"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-0.5 [scrollbar-width:thin]"
           >
             {actions.map((action, index) => {
               const isEditing = editingId === action.id;
